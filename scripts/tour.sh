@@ -86,6 +86,8 @@ if [ "${1:-}" = check ]; then
     still timer tab:1
     still levels settings:5
     still shelf tab:2
+    still pick-shelf pick:2
+    still pick-clips pick:5
     drags
     for try in 1 2 3; do        # 녹화 프로그램이 가끔 멈춘다
         TEUM_FILL=1 TEUM_SCENE=gems TEUM_DELAY=2.5 TEUM_PICTURE="$PWD/docs/hero.png" build/Teum.app/Contents/MacOS/Teum &

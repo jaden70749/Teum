@@ -1,8 +1,7 @@
-**Fixed**
+**New**
 
-- Volume and brightness now always show in the notch, with or without Accessibility access.
-- When you grant Accessibility access, Teum restarts itself if that's what it takes to hide the Mac's own display.
-- The access button in Settings repairs a permission left over from an older version.
+- **Pick files on the shelf.** Click files to select them, then AirDrop, drag out or remove just those.
+- **Pick several clips.** Hover a clip and press +, then paste them together or delete just those.
 
 **Install or update**
 
@@ -16,8 +15,7 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-**고친 것**
+**새 기능**
 
-- 손쉬운 사용 권한이 풀리면 노치의 음량·밝기 표시까지 사라지던 문제
-- 권한을 켜도 Teum이 알아채지 못하던 문제. 필요하면 스스로 다시 켜짐
-- 예전 버전에 준 권한이 남아 통하지 않을 때, 설정의 권한 버튼으로 해결
+- **보관함에서 골라 쓰기.** 파일을 눌러 고르면 AirDrop, 꺼내기, 빼기가 고른 것에만 적용
+- **복사 항목 여러 개 고르기.** 카드의 + 버튼으로 고른 뒤 한꺼번에 붙여넣거나 지우기

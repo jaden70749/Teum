@@ -63,6 +63,9 @@ enum Demo {
                 try? await Task.sleep(nanoseconds: 1_300_000_000)
                 device.battery = 87
                 app.notches.first?.show(device, seconds: 3.2)
+            case "pick":
+                if let tab = NotchTab(rawValue: Int(parts.last ?? "") ?? 0) { app.notches.first?.show(tab) }
+                app.notches.first?.demoPick()
             case "timer": app.notches.first?.openTimer()
             case "tab": if let tab = NotchTab(rawValue: Int(parts.last ?? "") ?? 0) { app.notches.first?.show(tab) }
             case "settings": app.settings.show(section: .init(rawValue: Int(parts.last ?? "") ?? 0))
@@ -167,6 +170,9 @@ enum Demo {
             Prefs.source = .automatic
             await wait(1)
         }
+        let picks = app.notches.first?.demoPick()
+        expect("sends only the chosen file", picks?.files == ["Photos.app"])
+        expect("joins the chosen clips in order", picks?.text == "#FF6B7D\nMeet at 3 PM, second floor")
         expect("knows when there is none", Earbuds.battery(of: "Mouse", in: data) == nil && Earbuds.battery(of: "Nobody", in: data) == nil)
         // 밝기·음량 키를 계속 가로채는지. 설정을 이것저것 건드린 뒤에도 그래야 한다.
         func hears(_ name: String) async {

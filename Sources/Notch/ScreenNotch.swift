@@ -218,6 +218,18 @@ final class ScreenNotch: NSObject {
         timerPage.onChange = { [weak self] in self?.app.refresh() }
     }
 
+    #if DEMO
+    @discardableResult
+    func demoPick() -> (files: [String], text: String) {
+        shelf.update()
+        clipPage.update()
+        if let last = app.shelfStore.files.last { shelf.toggle(last) }
+        let clips = app.clips.clips
+        for text in ["#FF6B7D", "Meet at 3 PM, second floor"] { if let clip = clips.first(where: { $0.text == text }) { clipPage.toggle(clip) } }
+        return (shelf.sendable.map { $0.lastPathComponent }, clipPage.joined)
+    }
+    #endif
+
     // MARK: 파일을 끌고 오면 미리 펼치기
 
     // 노치 창은 모든 앱 위의 특별한 층에 있는데, 맥은 그 층의 창에 파일을 놓아 주지 않는다.

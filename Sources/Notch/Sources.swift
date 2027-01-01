@@ -227,6 +227,11 @@ final class ClipStore {
         onChange?()
     }
 
+    func remove(_ ids: [Int]) {
+        clips.removeAll { ids.contains($0.id) }
+        onChange?()
+    }
+
     // 지금 쓰던 앱에 ⌘V를 눌러 준다. 손쉬운 사용 권한이 있을 때만 된다.
     static func pressPaste() {
         for isDown in [true, false] {
