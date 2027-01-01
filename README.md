@@ -40,16 +40,39 @@ That's it. It downloads the latest release, checks it, puts Teum in Applications
 
 <div align="center"><img src="docs/notch.gif" width="760" alt="The notch opening"></div>
 
+<table>
+<tr>
+<td width="50%"><img src="docs/widgets.png" alt="Home with a timer, calendar, next event and Keep Awake"></td>
+<td width="50%"><img src="docs/timer.png" alt="Timer"></td>
+</tr>
+<tr>
+<td><img src="docs/shelf.png" alt="Shelf with files"></td>
+<td><img src="docs/clipboard.png" alt="Clipboard"></td>
+</tr>
+</table>
+
 | | |
 |---|---|
 | **Home** | Pick up to four widgets: music, calendar, timer, next event, mirror, clipboard, Keep Awake |
 | **Timer** | Countdown and Pomodoro, with the time left shown beside the closed notch |
 | **Shelf** | Drop files on the notch, drag them out later. New screenshots land here |
 | **Mirror** | A quick look at yourself before a call |
-| **Notes & clipboard** | A scratchpad and your last few copies |
+| **Clipboard** | Your last few copies, one click to use again |
+| **Notes** | A scratchpad. Off at first, turn it on in Settings › Layout |
 | **Brightness & volume** | Shown in the notch, and optionally instead of the Mac's own display |
 
 No notch? Teum draws a small one at the top of the screen.
+
+## Make it yours
+
+Right-click the notch for Settings. Drag widgets and tabs into the order you like, then pick the accent color, how bouncy it moves, the calendar, the widget background and the notch's edge.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/layout.png" alt="Layout settings"></td>
+<td width="50%"><img src="docs/appearance.png" alt="Appearance settings"></td>
+</tr>
+</table>
 
 ## Permissions
 

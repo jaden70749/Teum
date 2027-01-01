@@ -34,3 +34,17 @@ jobs:
           version=$(sed -n 's/.*static let version = "\(.*\)".*/\1/p' Sources/Core/AppInfo.swift)
           test "v$version" = "$GITHUB_REF_NAME"
           gh release create "$GITHUB_REF_NAME" build/Teum.zip build/Teum.zip.sha256 --title "Teum $version" --notes-file docs/release-notes.md
+  # 공개된 주소의 한 줄 설치가 처음 설치와 업데이트 모두 되는지 확인한다
+  install:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-26
+    steps:
+      - name: Install, then update
+        run: |
+          for turn in install update; do
+              curl -fsSL https://raw.githubusercontent.com/jaden70749/Teum/main/install.sh | bash
+              sleep 6
+              pgrep -x Teum
+          done
+          defaults read /Applications/Teum.app/Contents/Info CFBundleShortVersionString

@@ -44,4 +44,5 @@ defaults write $id widgets -array timer clock agenda awake
 shoot home-widgets notch 2 0
 defaults write $id widgets -array music clock
 film tour tour 14
+cp build/Teum.iconset/icon_256x256.png "$out/icon.png"
 ls -la "$out"

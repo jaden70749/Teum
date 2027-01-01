@@ -10,7 +10,7 @@
 
 [English](README.md) · [다운로드](https://github.com/jaden70749/Teum/releases/latest) · [버그 알려 주기](https://github.com/jaden70749/Teum/issues)
 
-<img src="docs/hero.png" width="860" alt="노치에서 음악과 달력이 펼쳐진 모습">
+<img src="docs/hero-ko.png" width="860" alt="노치에서 음악과 달력이 펼쳐진 모습">
 
 </div>
 
@@ -37,16 +37,39 @@ curl -fsSL https://raw.githubusercontent.com/jaden70749/Teum/main/install.sh | b
 
 <div align="center"><img src="docs/notch.gif" width="760" alt="노치가 펼쳐지는 모습"></div>
 
+<table>
+<tr>
+<td width="50%"><img src="docs/widgets.png" alt="타이머, 달력, 다음 일정, 잠들지 않기가 놓인 홈"></td>
+<td width="50%"><img src="docs/timer.png" alt="타이머"></td>
+</tr>
+<tr>
+<td><img src="docs/shelf.png" alt="파일이 담긴 보관함"></td>
+<td><img src="docs/clipboard.png" alt="클립보드"></td>
+</tr>
+</table>
+
 | | |
 |---|---|
 | **홈** | 음악, 달력, 타이머, 다음 일정, 거울, 클립보드, 잠들지 않기 중에서 골라 놓기 |
 | **타이머** | 타이머와 뽀모도로. 접어 두어도 노치 옆에 남은 시간이 보여요 |
 | **보관함** | 파일을 노치에 떨어뜨려 두고 나중에 꺼내기. 새 스크린샷도 들어와요 |
 | **거울** | 화상 회의 전에 얼굴 확인하기 |
-| **메모와 클립보드** | 짧은 메모와 최근에 복사한 것 |
+| **클립보드** | 최근에 복사한 것. 누르면 다시 쓸 수 있어요 |
+| **메모** | 짧은 메모. 처음에는 꺼져 있고, 설정의 노치 구성에서 켜요 |
 | **밝기와 음량** | 노치에 표시하고, 원하면 맥의 기본 표시를 숨기기 |
 
 노치가 없는 맥에서는 화면 위쪽에 작은 노치를 그려 줘요.
+
+## 내 마음대로
+
+노치를 오른쪽 클릭하면 설정이 나와요. 위젯과 탭을 끌어서 순서를 바꾸고, 강조 색, 튀는 정도, 달력 모양, 위젯 배경, 노치 테두리를 고를 수 있어요.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/layout.png" alt="배치 설정"></td>
+<td width="50%"><img src="docs/appearance.png" alt="모양 설정"></td>
+</tr>
+</table>
 
 ## 권한
 
