@@ -180,9 +180,29 @@ final class ScreenNotch: NSObject {
             self.shelf.isTargeted = true
             self.open(.shelf)
         }
-        notch.onDragLeave = { [weak self] in self?.shelf.isTargeted = false }
-        notch.onDrop = { [weak self] urls in
+        notch.onDragLeave = { [weak self] in
+            self?.shelf.isTargeted = false
+            self?.shelf.isSending = false
+        }
+        // 보관함에서 꺼낸 파일은 AirDrop 칸에만 놓을 수 있다
+        notch.onDragMove = { [weak self] point, isOwn in
+            guard let self = self, self.selected == .shelf else { return !isOwn }
+            let isSending = self.shelf.isOverAirDrop(point)
+            self.shelf.isSending = isSending
+            self.shelf.isTargeted = !isSending && !isOwn
+            return isSending || !isOwn
+        }
+        notch.onDrop = { [weak self] urls, point in
             guard let self = self else { return }
+            let isSending = self.selected == .shelf && self.shelf.isOverAirDrop(point)
+            self.shelf.isSending = false
+            if isSending {
+                self.openedByDrag = false
+                self.shelf.isTargeted = false
+                self.haptic(.levelChange)
+                self.app.airDrop(urls)
+                return
+            }
             let wasOpenedByDrag = self.openedByDrag
             self.openedByDrag = false
             self.shelf.isTargeted = false
@@ -191,10 +211,30 @@ final class ScreenNotch: NSObject {
             // 끌어와서 저절로 펼쳐졌다면, 담은 것을 잠깐 보여 주고 접는다
             if wasOpenedByDrag { self.closeAfterDrag(seconds: 1.8) }
         }
+        shelf.onSend = { [weak self] urls in self?.app.airDrop(urls) }
+        shelf.onDrag = { [weak self] isDragging in
+            if isDragging { self?.app.startFileDrag() } else { self?.app.endFileDrag() }
+        }
         timerPage.onChange = { [weak self] in self?.app.refresh() }
     }
 
     // MARK: 파일을 끌고 오면 미리 펼치기
+
+    // 노치 창은 모든 앱 위의 특별한 층에 있는데, 맥은 그 층의 창에 파일을 놓아 주지 않는다.
+    // 그래서 끄는 동안에만 보이지 않는 창을 같은 자리의 보통 층에 깔아 대신 받고, 노치 창은 비켜 준다.
+    private lazy var catcher = DropCatcher(for: notch)
+
+    func startCatching() {
+        guard notch.isOpen, app.isDraggingFile, !catcher.isVisible else { return }
+        panel.ignoresMouseEvents = true
+        catcher.setFrame(openFrame(), display: true)
+        catcher.orderFrontRegardless()
+    }
+
+    func stopCatching() {
+        panel.ignoresMouseEvents = false
+        catcher.orderOut(nil)
+    }
 
     func followDrag(_ mouse: NSPoint) {
         let screen = info.screen.frame
@@ -203,8 +243,14 @@ final class ScreenNotch: NSObject {
         if !notch.isOpen && screen.contains(mouse) && depth < 330 && side < 480 {
             openedByDrag = true
             open(.shelf)
+            // 펼치느라 바쁠 때 파일이 들어오면 맥이 끌기를 놓쳐 버리기도 해서, 다 펼친 다음에 받기 시작한다
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                self?.startCatching()
+            }
         } else if notch.isOpen && openedByDrag && (depth > 430 || side > 580) {
             close()
+            stopCatching()
         }
     }
 
@@ -666,5 +712,37 @@ final class ScreenNotch: NSObject {
         clipPage.update()
         mirrorPage.update(isShown: notch.isOpen && selected == .mirror)
         batteryBadge.refresh()
+    }
+}
+
+// 끄는 파일을 노치 대신 받는 보이지 않는 창
+final class DropCatcher: NSPanel {
+    private final class Sheet: NSView {
+        weak var notch: NotchView?
+        override func draw(_ dirtyRect: NSRect) {       // 완전히 투명하면 맥이 없는 창으로 여긴다
+            NSColor.black.withAlphaComponent(0.005).setFill()
+            dirtyRect.fill()
+        }
+        override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { notch?.draggingEntered(sender) ?? [] }
+        override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { notch?.draggingUpdated(sender) ?? [] }
+        override func draggingExited(_ sender: NSDraggingInfo?) { notch?.draggingExited(sender) }
+        override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { notch?.performDragOperation(sender) ?? false }
+    }
+
+    init(for notch: NotchView) {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        // 끄는 그림(500)보다 아래에 있어야 맥이 파일을 놓아 준다
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        let sheet = Sheet()
+        sheet.notch = notch
+        sheet.registerForDraggedTypes([.fileURL])
+        contentView = sheet
     }
 }

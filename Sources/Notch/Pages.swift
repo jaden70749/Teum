@@ -143,19 +143,22 @@ final class TimerPage: FlippedView {
     private var playButton: PillButton!
     var onChange: (() -> Void)?
 
-    // 노치가 넓어져도 내용은 가운데에 모아 둔다
-    private let box = FlippedView(frame: NSRect(x: 0, y: 0, width: 584, height: 150))
+    // 노치가 넓어져도 내용은 가운데에 모아 둔다. 안의 내용은 40부터 560까지라서 너비를 600으로 본다.
+    private let box = FlippedView(frame: NSRect(x: 0, y: 0, width: 600, height: 150))
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        box.setFrameOrigin(NSPoint(x: (bounds.width - 584) / 2, y: 0))
+        centerBox()
     }
+
+    private func centerBox() { box.setFrameOrigin(NSPoint(x: ((bounds.width - 600) / 2).rounded(), y: 0)) }
 
     init(frame: NSRect, timer: TimerModel) {
         self.timer = timer
         dial = TimeDial(timer: timer, thickness: 9)
         super.init(frame: frame)
         addSubview(box)
+        centerBox()
         dial.frame = NSRect(x: 40, y: 3, width: 144, height: 144)
         dial.setFont(30)
         dial.onChange = { [weak self] in self?.onChange?() }
@@ -226,6 +229,7 @@ final class TimerPage: FlippedView {
 final class ShelfItemView: Clickable, NSDraggingSource {
     let url: URL
     private let onRemove: () -> Void
+    var onDrag: ((_ isDragging: Bool) -> Void)?
     private let picture: NSImageView
     private let removeButton: PillButton
     private var isDragging = false
@@ -312,6 +316,7 @@ final class ShelfItemView: Clickable, NSDraggingSource {
         let item = NSDraggingItem(pasteboardWriter: url as NSURL)
         item.setDraggingFrame(picture.frame, contents: picture.image)
         beginDraggingSession(with: [item], event: event, source: self)
+        onDrag?(true)
     }
 
     // 원본은 그대로 두고 복사만 한다
@@ -321,7 +326,46 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         isDragging = false
         cancelPress()
-        if operation != [] && Prefs[.removeAfterDrag] { onRemove() }
+        onDrag?(false)
+        // 노치 안의 AirDrop 칸에 놓은 것은 꺼낸 것이 아니다
+        let stayed = window?.frame.contains(screenPoint) == true
+        if operation != [] && !stayed && Prefs[.removeAfterDrag] { onRemove() }
+    }
+}
+
+// 누르면 보관함의 파일을, 여기에 파일을 끌어다 놓으면 그 파일만 AirDrop으로 보낸다
+final class AirDropTile: Clickable {
+    private let icon = makeIcon("dot.radiowaves.up.forward", 24, .white, frame: NSRect(x: 0, y: 24, width: 92, height: 32))
+    var isTargeted = false {
+        didSet {
+            guard isTargeted != oldValue else { return }
+            needsDisplay = true
+            Animate.pop(icon, from: 0.8)
+        }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        radius = 18
+        toolTip = tr("AirDrop으로 보내기", "Send with AirDrop")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(tr("AirDrop으로 보내기", "Send with AirDrop"))
+        addSubview(icon)
+        addSubview(makeLabel("AirDrop", 12, .semibold, frame: NSRect(x: 0, y: 64, width: 92, height: 17), align: .center))
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick?()
+        return true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard isTargeted else { return super.draw(dirtyRect) }
+        NSColor.systemBlue.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
     }
 }
 
@@ -359,21 +403,30 @@ final class ShelfPage: FlippedView {
         scroll.documentView = strip
         let views: [NSView] = [emptyIcon, emptyText, scroll]
         views.forEach { addSubview($0) }
-        sideButtons = [
-            PillButton(frame: NSRect(x: 0, y: 0, width: 60, height: 60), symbol: "dot.radiowaves.up.forward",
-                       size: 20, help: tr("AirDrop으로 보내기", "Send with AirDrop")) { [weak self] in self?.airDrop() },
-            PillButton(frame: NSRect(x: 0, y: 0, width: 60, height: 60), symbol: "trash.fill",
-                       size: 17, help: tr("보관함 비우기 (원본 유지)", "Empty the shelf (originals stay)")) { [weak self] in
-                self?.store.clear()
-            },
-        ]
-        sideButtons.forEach { addSubview($0) }
+        clearButton = PillButton(frame: NSRect(x: 0, y: 0, width: 92, height: 38), symbol: "trash.fill", size: 14,
+                                 help: tr("보관함 비우기 (원본 유지)", "Empty the shelf (originals stay)")) { [weak self] in self?.store.clear() }
+        airDropTile.onClick = { [weak self] in
+            guard let self = self else { return }
+            if self.files.isEmpty { NSSound.beep() } else { self.onSend?(self.files) }
+        }
+        addSubview(airDropTile)
+        addSubview(clearButton)
         arrange()
         update()
     }
 
-    private var sideButtons: [PillButton] = []
-    private var trayWidth: CGFloat { bounds.width - 76 }
+    private let airDropTile = AirDropTile(frame: NSRect(x: 0, y: 0, width: 92, height: 104))
+    private var clearButton: PillButton!
+    var onSend: (([URL]) -> Void)?
+    var onDrag: ((_ isDragging: Bool) -> Void)?         // 보관함에서 파일을 꺼내는 중인지
+    private var trayWidth: CGFloat { bounds.width - 104 }
+
+    // 파일을 끌고 AirDrop 칸 위에 왔는지
+    var isSending: Bool {
+        get { airDropTile.isTargeted }
+        set { airDropTile.isTargeted = newValue }
+    }
+    func isOverAirDrop(_ windowPoint: NSPoint) -> Bool { airDropTile.frame.insetBy(dx: -6, dy: -2).contains(convert(windowPoint, from: nil)) }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
@@ -381,9 +434,8 @@ final class ShelfPage: FlippedView {
     }
 
     private func arrange() {
-        for (index, button) in sideButtons.enumerated() {
-            button.setFrameOrigin(NSPoint(x: bounds.width - 60, y: 10 + CGFloat(index) * 70))
-        }
+        airDropTile.setFrameOrigin(NSPoint(x: bounds.width - 92, y: 1))
+        clearButton?.setFrameOrigin(NSPoint(x: bounds.width - 92, y: 111))
         scroll.frame = NSRect(x: 8, y: 10, width: trayWidth - 16, height: 130)
         strip.setFrameSize(NSSize(width: max(trayWidth - 16, CGFloat(files.count) * 100), height: 130))
         emptyIcon.frame = NSRect(x: trayWidth / 2 - 50, y: 36, width: 100, height: 40)
@@ -412,6 +464,7 @@ final class ShelfPage: FlippedView {
                 return same
             }
             let view = ShelfItemView(url: url) { [weak self] in self?.store.remove(url) }
+            view.onDrag = { [weak self] isDragging in self?.onDrag?(isDragging) }
             view.setFrameOrigin(place)
             strip.addSubview(view)
             Animate.appear(view, delay: 0, scale: 0.7)
@@ -428,15 +481,6 @@ final class ShelfPage: FlippedView {
         Animate.show(emptyIcon, files.isEmpty)
         Animate.show(emptyText, files.isEmpty)
         needsDisplay = true
-    }
-
-    private func airDrop() {
-        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop),
-              service.canPerform(withItems: files) else {
-            NSSound.beep()
-            return
-        }
-        service.perform(withItems: files)
     }
 
     override func draw(_ dirtyRect: NSRect) {

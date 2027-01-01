@@ -46,6 +46,7 @@ final class SettingsWindowController: NSWindowController {
     private var updateButton: NSButton!
     private let displayList = FlippedView()         // 연결된 화면 목록
     private weak var displayPage: FlippedView?
+    private var refreshAccess: () -> Void = {}
     private var waves: [WaveView] = []              // 음악 화면에서 움직이는 막대 견본
     private var refreshers: [() -> Void] = []       // 저장된 값을 화면에 다시 보여 주는 일들
 
@@ -83,6 +84,7 @@ final class SettingsWindowController: NSWindowController {
     func refreshPreviews() {
         guard window?.isVisible == true else { return }
         if section == .layout { editor.refresh() }
+        if section == .levels { refreshAccess() }
         if section == .music { waves.forEach { $0.isMoving = true } }
     }
 
@@ -483,12 +485,18 @@ final class SettingsWindowController: NSWindowController {
 
     private func levelsPage() -> [Block] {
         var hide = [toggle(.replaceHUD, tr("맥 기본 표시 숨기기", "Hide the Mac's own display"), tr("손쉬운 사용 권한 필요", "Needs Accessibility access."))]
-        hide.append(SettingsGroup.Row(title: tr("손쉬운 사용 권한", "Accessibility access"), note: tr("목록에서 Teum 켜기", "Turn on Teum in the list."),
-                                      control: button(tr("설정 열기", "Open Settings")) {
+        let access = button(tr("설정 열기", "Open Settings")) {
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
                 NSWorkspace.shared.open(url)
             }
-        }))
+        }
+        refreshAccess = { [weak access] in
+            let isAllowed = MediaKeys.askPermission(prompt: false)
+            access?.title = isAllowed ? tr("허용됨", "Allowed") : tr("설정 열기", "Open Settings")
+            access?.isEnabled = !isAllowed
+        }
+        refreshAccess()
+        hide.append(SettingsGroup.Row(title: tr("손쉬운 사용 권한", "Accessibility access"), note: tr("목록에서 Teum 켜기", "Turn on Teum in the list."), control: access))
         let preview = LevelPreview(frame: NSRect(x: 0, y: 0, width: 440, height: 56))
         refreshers.append { preview.refresh() }
         var bars = samples(nil, .barStyle, height: 38) { index, width in

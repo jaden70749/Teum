@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: scripts/build.sh --demo
       # 커밋 메시지에 [tour]가 있으면 처음 안내만 찍고, [check]가 있으면 눌러 보기만 한다
-      - run: scripts/${{ contains(github.event.head_commit.message, '[check]') && 'tour.sh check' || contains(github.event.head_commit.message, '[tour]') && 'tour.sh' || 'shoot.sh' }}
+      - run: scripts/${{ contains(github.event.head_commit.message, '[drag]') && 'tour.sh drag' || contains(github.event.head_commit.message, '[check]') && 'tour.sh check' || contains(github.event.head_commit.message, '[tour]') && 'tour.sh' || 'shoot.sh' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

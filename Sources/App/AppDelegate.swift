@@ -27,7 +27,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wasFixed = true
     private var awakeActivity: NSObjectProtocol?
     private var wasPluggedIn: Bool?
-    private var permissionCheck = Date.distantPast
     private var clockTimer: Timer?
     private var monitors: [Any] = []
 
@@ -222,31 +221,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 그래서 파일을 끌기 시작한 것을 알아채고, 맨 위에 닿기 전에 노치를 아래로 펼친다.
 
     private let dragBoard = NSPasteboard(name: .drag)
-    private var dragStamp = 0
+    private lazy var dragStamp = dragBoard.changeCount      // 켜기 전에 끌었던 파일을 지금 끄는 것으로 착각하지 않는다
     private(set) var isDraggingFile = false
 
     private func trackFileDrag() {
         guard Prefs[.shelf] else { return }
         if !isDraggingFile {
             guard dragBoard.changeCount != dragStamp, dragBoard.types?.contains(.fileURL) == true else { return }
-            isDraggingFile = true
+            startFileDrag()
         }
         let mouse = NSEvent.mouseLocation
         notches.forEach { $0.followDrag(mouse) }
     }
 
-    private func endFileDrag() {
+    func endFileDrag() {
         dragStamp = dragBoard.changeCount
         guard isDraggingFile else { return }
         isDraggingFile = false
         notches.forEach { $0.dragEnded() }
+        // 놓은 파일은 손을 뗀 바로 다음에 전해지므로 조금 있다가 치운다
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard let self = self, !self.isDraggingFile else { return }
+            self.notches.forEach { $0.stopCatching() }
+        }
+    }
+
+    // 보관함에서 꺼낼 때는 우리 앱 안의 일이라 따로 불러 준다
+    func startFileDrag() {
+        isDraggingFile = true
+        notches.forEach { $0.startCatching() }
+    }
+
+    // MARK: AirDrop
+
+    private var sharing: NSSharingService?          // 보내는 창이 떠 있는 동안 붙잡아 둔다
+
+    func airDrop(_ urls: [URL]) {
+        let files = urls.filter { FileManager.default.fileExists(atPath: $0.path) }     // 그사이 지워진 파일은 뺀다
+        #if DEMO
+        FileHandle.standardError.write(Data("airdrop \(files.map { $0.lastPathComponent })\n".utf8))
+        #endif
+        closeAll()
+        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: files) else {
+            NSSound.beep()
+            return announce(tr("AirDrop 사용 불가 · Wi-Fi와 Bluetooth 확인", "AirDrop unavailable · check Wi-Fi and Bluetooth"), symbol: "wifi.exclamationmark")
+        }
+        sharing = service
+        NSApplication.shared.activate(ignoringOtherApps: true)      // 그래야 보내는 창이 앞에 뜬다
+        service.perform(withItems: files)
     }
 
     // MARK: 밝기, 음량, 충전 표시
 
     private func connectLevels() {
-        levels.onVolume = { [weak self] value, muted in if Prefs[.hud] { self?.showVolume(value, muted: muted) } }
-        levels.onBrightness = { [weak self] value in if Prefs[.hud] { self?.showBrightness(value) } }
+        levels.onVolume = { [weak self] value, muted in if self?.canShowLevels == true { self?.showVolume(value, muted: muted) } }
+        levels.onBrightness = { [weak self] value in if self?.canShowLevels == true { self?.showBrightness(value) } }
         levels.onEarphones = { [weak self] name in self?.welcomeEarphones(name) }
         mediaKeys.onKey = { [weak self] key, isFine in self?.handle(key, isFine: isFine) ?? false }
     }
@@ -264,6 +294,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
         }
+    }
+
+    // 맥의 표시를 대신하기로 했는데 지금 키를 가로채지 못하고 있으면 맥이 표시한다. 둘이 같이 뜨지 않게 한다.
+    private var canShowLevels: Bool {
+        Prefs[.hud] && (!Prefs[.replaceHUD] || (mediaKeys.isRunning && Date().timeIntervalSince(mediaKeys.passedAt) > 1))
     }
 
     private static func earphoneSymbol(_ name: String) -> String {
@@ -313,16 +348,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    // 권한을 허용하면 곧바로 시작되도록 몇 초마다 확인한다
+    // 권한을 허용하거나 설정을 바꾸면 곧바로 시작되도록 계속 확인한다
     private func updateMediaKeys(prompt: Bool = false) {
         let wanted = Prefs[.hud] && Prefs[.replaceHUD]
         guard wanted else { return mediaKeys.stop() }
-        guard !mediaKeys.isRunning, prompt || Date().timeIntervalSince(permissionCheck) > 3 else { return }
-        permissionCheck = Date()
-        if MediaKeys.askPermission(prompt: prompt) { mediaKeys.start() }
+        let isAllowed = MediaKeys.askPermission(prompt: prompt && !mediaKeys.isRunning)
+        if !isAllowed { return mediaKeys.stop() }       // 쓰는 도중에 권한이 꺼졌을 때도 여기로 온다
+        mediaKeys.keepAlive()
+        mediaKeys.start()
     }
 
     private var hasAsked = false
+
+    #if DEMO
+    var demoKeys: MediaKeys { mediaKeys }
+    #endif
 
     private func askForMediaKeys() {
         // 스위치를 켠 순간에만 한 번 물어본다

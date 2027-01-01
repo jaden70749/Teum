@@ -153,7 +153,8 @@ final class NotchView: FlippedView {
     var onHover: ((Bool) -> Void)?
     var onDragEnter: (() -> Void)?
     var onDragLeave: (() -> Void)?
-    var onDrop: (([URL]) -> Void)?
+    var onDragMove: ((NSPoint, _ isOwn: Bool) -> Bool)?         // 여기에 놓을 수 있으면 true
+    var onDrop: (([URL], NSPoint) -> Void)?
     var onSettled: (() -> Void)?
     var contextMenu: (() -> NSMenu)?
     var acceptsFiles: (() -> Bool)?
@@ -238,7 +239,6 @@ final class NotchView: FlippedView {
         wingIcon.imageAlignment = .alignLeft
         closedLevel.icon.imageAlignment = .alignLeft
         buildLevels()
-        registerForDraggedTypes([.fileURL])
     }
 
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
@@ -689,13 +689,13 @@ final class NotchView: FlippedView {
     private func isOwnDrag(_ info: NSDraggingInfo) -> Bool { info.draggingSource is ShelfItemView }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        if isOwnDrag(sender) || acceptsFiles?() == false { return [] }
-        onDragEnter?()
-        return .copy
+        if acceptsFiles?() == false { return [] }
+        if !isOwnDrag(sender) { onDragEnter?() }
+        return draggingUpdated(sender)
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        isOwnDrag(sender) || acceptsFiles?() == false ? [] : .copy
+        acceptsFiles?() != false && onDragMove?(sender.draggingLocation, isOwnDrag(sender)) == true ? .copy : []
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) { onDragLeave?() }
@@ -703,7 +703,7 @@ final class NotchView: FlippedView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
         let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
-        onDrop?(urls)
+        onDrop?(urls, sender.draggingLocation)
         return !urls.isEmpty
     }
 }

@@ -218,20 +218,54 @@ final class MediaKeys {
     }
 
     func stop() {
-        if let port = tap { CGEvent.tapEnable(tap: port, enable: false) }
+        if let port = tap {
+            CGEvent.tapEnable(tap: port, enable: false)
+            CFMachPortInvalidate(port)
+        }
         if let source = source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         tap = nil
         source = nil
+        handled = []
     }
+
+    // 맥이 꺼 버렸으면 다시 켠다. 그래도 안 켜지면 권한이 사라진 것이므로 놓아주고 처음부터 다시 시작한다.
+    func keepAlive() {
+        guard let port = tap, !CGEvent.tapIsEnabled(tap: port) else { return }
+        CGEvent.tapEnable(tap: port, enable: true)
+        if !CGEvent.tapIsEnabled(tap: port) { stop() }
+    }
+
+    // 처리하지 않고 맥에 넘긴 때. 그때는 맥이 표시하므로 노치에는 띄우지 않는다.
+    private(set) var passedAt = Date.distantPast
 
     private func wake() { if let port = tap { CGEvent.tapEnable(tap: port, enable: true) } }
 
     private var handled: Set<Int> = []
 
+    #if DEMO
+    private(set) var received = 0
+    func breakTap() { if let port = tap { CGEvent.tapEnable(tap: port, enable: false) } }
+    var isListening: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
+
+    // 진짜 키보드의 음소거 키를 누른 것처럼 보낸다
+    static func pressMute() {
+        for state in [0x0A, 0x0B] {
+            NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                               data1: 7 << 16 | state << 8, data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+        }
+    }
+    #endif
+
     // 누를 때 처리한 키는 뗄 때도 함께 삼킨다
     private func receive(_ key: Key, isDown: Bool, isFine: Bool) -> Bool {
+        #if DEMO
+        if isDown { received += 1 }
+        #endif
         if !isDown { return handled.remove(key.rawValue) != nil }
-        guard onKey?(key, isFine) == true else { return false }
+        guard onKey?(key, isFine) == true else {
+            passedAt = Date()
+            return false
+        }
         handled.insert(key.rawValue)
         return true
     }

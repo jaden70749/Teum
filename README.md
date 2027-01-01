@@ -63,7 +63,7 @@ Want to see it again? **Settings › About › Welcome tour**.
 |---|---|
 | **Home** | Pick up to four widgets: music, calendar, timer, next event, mirror, clipboard, Keep Awake |
 | **Timer** | Countdown and Pomodoro, with the time left shown beside the closed notch |
-| **Shelf** | Drop files on the notch, drag them out later. New screenshots land here |
+| **Shelf** | Drop files on the notch, drag them out later, or drop them on AirDrop to send them. New screenshots land here |
 | **Mirror** | A quick look at yourself before a call |
 | **Clipboard** | Your last few copies, one click to use again |
 | **Notes** | A scratchpad. Off at first, turn it on in Settings › Layout |

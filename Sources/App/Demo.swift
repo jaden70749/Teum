@@ -32,6 +32,11 @@ enum Demo {
                 app.closeAll()
             case "welcome": await tour(app)
             case "check": await check(app)
+            case "drag":
+                app.shelfStore.onChange = { [weak app] in
+                    FileHandle.standardError.write(Data("shelf \(app?.shelfStore.files.map { $0.lastPathComponent } ?? [])\n".utf8))
+                    app?.refresh()
+                }
             case "gems":
                 // 새로 생긴 작은 기능들을 차례로 보여 준다
                 func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
@@ -163,6 +168,61 @@ enum Demo {
             await wait(1)
         }
         expect("knows when there is none", Earbuds.battery(of: "Mouse", in: data) == nil && Earbuds.battery(of: "Nobody", in: data) == nil)
+        // 밝기·음량 키를 계속 가로채는지. 설정을 이것저것 건드린 뒤에도 그래야 한다.
+        func hears(_ name: String) async {
+            let before = app.demoKeys.received
+            MediaKeys.pressMute()
+            await wait(0.5)
+            expect("keys after \(name): running \(app.demoKeys.isRunning), listening \(app.demoKeys.isListening)", app.demoKeys.received == before + 1)
+        }
+        func change(_ work: () -> Void) async {
+            work()
+            app.settings.onChange?()
+            await wait(0.4)
+        }
+        FileHandle.standardError.write(Data("trusted: \(MediaKeys.askPermission(prompt: false))\n".utf8))
+        if MediaKeys.askPermission(prompt: false) {
+            await change { Prefs[.replaceHUD] = true }
+            await hears("turning it on")
+            await change { Prefs[.barStyle] = 2 }
+            app.settings.onLevelPreview?()
+            await hears("changing the bar style")
+            await change { Prefs[.hudPercent].toggle() }
+            await hears("toggling the percentage")
+            await change { Prefs[.replaceHUD] = false }
+            await change { Prefs[.replaceHUD] = true }
+            await hears("turning it off and on")
+            await change { Prefs[.hud] = false }
+            await change { Prefs[.hud] = true }
+            await hears("hiding and showing levels")
+            for _ in 0..<5 { await change { Prefs[.replaceHUD].toggle() } }
+            await change { Prefs[.replaceHUD] = true }
+            await hears("toggling many times")
+            app.demoKeys.breakTap()
+            await wait(1)
+            await hears("the system turned it off")
+            app.changeLanguage()
+            await wait(1)
+            await hears("changing the language")
+            await change { Prefs[.replaceHUD] = false }
+            await change { Prefs[.barStyle] = 0 }
+        }
+        // 화면 안의 내용이 정말 가운데에 있는지
+        func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? { view as? T ?? view.subviews.lazy.compactMap { find(type, in: $0) }.first }
+        func middle(of page: NSView, _ pieces: [NSView]) -> NSPoint {
+            let box = pieces.filter { !$0.isHidden }.map { $0.convert($0.bounds, to: page) }.reduce(NSRect.null) { $0.union($1) }
+            return NSPoint(x: box.midX - page.bounds.midX, y: box.midY - page.bounds.midY)
+        }
+        app.guideNotch?.show(.mirror)
+        await wait(1.5)
+        if let content = app.guideNotch?.notch.content, let mirror = find(MirrorPage.self, in: content), let timer = find(TimerPage.self, in: content) {
+            let pieces = mirror.subviews.filter { !($0 is MirrorView) }
+            let gap = middle(of: mirror, pieces)
+            expect("mirror message is centered", abs(gap.x) < 1 && abs(gap.y) < 1 && pieces.allSatisfy { abs($0.frame.midX - mirror.bounds.midX) < 1 })
+            expect("timer is centered", abs(middle(of: timer, timer.subviews.first?.subviews ?? []).x) < 1)
+        } else { expect("finds the pages", false) }
+        app.closeAll()
+        await wait(1)
         app.showWelcome()
         await wait(4.5)
         expect("the notch grows and says hello", app.welcome?.step == .hello && isOpen() && (app.guideNotch?.notch.openSize.height ?? 0) > 280)

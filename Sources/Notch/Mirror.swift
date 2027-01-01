@@ -59,6 +59,10 @@ final class Mirror {
             return
         }
         state = .starting
+        #if DEMO
+        if ProcessInfo.processInfo.environment["TEUM_MIRROR"] == "denied" { state = .denied }
+        return                  // 찍을 때는 카메라를 켜지 않는다
+        #else
         let now = turn
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: start(now)
@@ -71,6 +75,7 @@ final class Mirror {
             }
         default: state = .denied
         }
+        #endif
     }
 
     private func start(_ now: Int) {
@@ -158,8 +163,8 @@ final class MirrorPage: FlippedView {
     static let extraHeight: CGFloat = 130
     private let mirror: Mirror
     private let picture: MirrorView
-    private let icon = makeIcon("camera.fill", 26, Style.white(0.4), frame: NSRect(x: 242, y: 88, width: 100, height: 40))
-    private let label = makeLabel("", 13, .medium, Style.white(0.6), frame: NSRect(x: 92, y: 134, width: 400, height: 20), align: .center)
+    private let icon = makeIcon("camera.fill", 26, Style.white(0.4), frame: .zero)
+    private let label = makeLabel("", 13, .medium, Style.white(0.6), frame: .zero, align: .center)
     private var settingsButton: PillButton!
 
     init(frame: NSRect, mirror: Mirror) {
@@ -167,7 +172,7 @@ final class MirrorPage: FlippedView {
         let full = NSRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height + MirrorPage.extraHeight)
         picture = MirrorView(frame: NSRect(origin: .zero, size: full.size), mirror: mirror, radius: 22)
         super.init(frame: full)
-        settingsButton = PillButton(frame: NSRect(x: 217, y: 166, width: 150, height: 34), title: tr("권한 설정 열기", "Open Settings"),
+        settingsButton = PillButton(frame: NSRect(x: 0, y: 0, width: 150, height: 34), title: tr("권한 설정 열기", "Open Settings"),
                                     help: tr("카메라 권한 설정 열기", "Open camera privacy settings")) {
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
                 NSWorkspace.shared.open(url)
@@ -175,6 +180,7 @@ final class MirrorPage: FlippedView {
         }
         let views: [NSView] = [icon, label, settingsButton, picture]
         views.forEach { addSubview($0) }
+        arrange()
     }
 
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
@@ -183,15 +189,23 @@ final class MirrorPage: FlippedView {
         picture.refresh(isShown: isShown)
         label.stringValue = mirror.message
         settingsButton.isHidden = mirror.state != .denied
+        arrange()
     }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         guard settingsButton != nil else { return }
         picture.frame = bounds
-        icon.frame = NSRect(x: bounds.midX - 50, y: 88, width: 100, height: 40)
-        label.frame = NSRect(x: bounds.midX - 200, y: 134, width: 400, height: 20)
-        settingsButton.setFrameOrigin(NSPoint(x: bounds.midX - 75, y: 166))
+        arrange()
+    }
+
+    // 아이콘, 글, 버튼을 한 덩어리로 묶어 화면 한가운데에 놓는다
+    private func arrange() {
+        let total: CGFloat = settingsButton.isHidden ? 66 : 114
+        let top = ((bounds.height - total) / 2).rounded()
+        icon.frame = NSRect(x: bounds.midX - 50, y: top, width: 100, height: 36)
+        label.frame = NSRect(x: bounds.midX - 200, y: top + 46, width: 400, height: 20)
+        settingsButton.setFrameOrigin(NSPoint(x: bounds.midX - 75, y: top + 80))
     }
 
     override func draw(_ dirtyRect: NSRect) {
