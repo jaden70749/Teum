@@ -65,7 +65,7 @@ No notch? Teum draws a small one at the top of the screen.
 
 ## Make it yours
 
-Right-click the notch for Settings. Drag widgets and tabs into the order you like, then pick the accent color, how bouncy it moves, the calendar, the widget background and the notch's edge.
+Click the gear in the open notch, or right-click the notch, for Settings. Drag widgets and tabs into the order you like, then pick the accent color, how bouncy it moves, the calendar, the widget background and the notch's edge.
 
 <table>
 <tr>

@@ -39,6 +39,6 @@ main() {
     open "$folder/Teum.app"
 
     say "다 됐어요! $folder/Teum.app" "Done! $folder/Teum.app"
-    say "노치를 누르면 펼쳐져요. 설정은 노치를 오른쪽 클릭하면 나와요." "Click the notch to open it. Right-click it for Settings."
+    say "노치를 누르면 펼쳐져요. 설정은 펼친 노치의 톱니바퀴예요." "Click the notch to open it. Settings is the gear inside."
 }
 main
