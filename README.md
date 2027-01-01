@@ -36,11 +36,11 @@ That's it. It downloads the latest release, checks it, puts Teum in Applications
 
 </details>
 
-## The first minute
+## Hello
 
-The first time you open Teum, it shows you around: click the real notch, pick your widgets and colors, and watch them change as you choose.
+The first time you open Teum, the notch stretches down and says hello. Pick your widgets and colors right there, and watch them change above as you choose.
 
-<div align="center"><img src="docs/welcome.gif" width="720" alt="The welcome tour: a line of light opens into a window, then points to the notch"></div>
+<div align="center"><img src="docs/welcome.gif" width="760" alt="The notch stretching down, writing hello and letting you pick widgets"></div>
 
 Want to see it again? **Settings › About › Welcome tour**.
 

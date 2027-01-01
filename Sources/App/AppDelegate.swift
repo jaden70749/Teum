@@ -193,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // 다른 곳을 클릭하거나 Esc를 누르면 접는다
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            if self?.isGuiding != true { self?.closeAll() }
+            self?.closeAll()
             self?.dragStamp = self?.dragBoard.changeCount ?? 0
         }) { monitors.append(outside) }
         if let dragging = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged, handler: { [weak self] _ in
@@ -205,11 +205,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let inside = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown], handler: { [weak self] event in
             guard let self = self, let open = self.notches.first(where: { $0.isOpen }) else { return event }
             if event.type == .keyDown {
-                guard event.keyCode == 53 else { return event }
+                guard event.keyCode == 53, !self.isGuiding else { return event }
                 open.close()
                 return nil
             }
-            if event.window !== open.panel && !self.isGuiding { open.close() }
+            if event.window !== open.panel { open.close() }
             return event
         }) { monitors.append(inside) }
     }
@@ -355,11 +355,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func editWidgets() {
+        welcome?.finish()
         closeAll()
         settings.show(section: .layout)
     }
 
     @objc func openSettings() {
+        welcome?.finish()
         closeAll()
         settings.show()
     }

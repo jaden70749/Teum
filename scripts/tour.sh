@@ -7,6 +7,11 @@ mkdir -p "$out"
 id=io.github.jaden70749.teum
 defaults write com.apple.dock autohide -bool true
 killall Dock
+# 찍는 맥에는 투명도 줄이기가 켜져 있어서 끈다
+defaults write com.apple.universalaccess reduceTransparency -bool false || sudo defaults write /Users/$USER/Library/Preferences/com.apple.universalaccess reduceTransparency -bool false
+defaults write com.apple.universalaccess reduceMotion -bool false
+killall cfprefsd SystemUIServer Dock 2>/dev/null
+echo "reduceTransparency: $(defaults read com.apple.universalaccess reduceTransparency)"
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }     # 멈추면 그 시간 뒤에 끝낸다
 xcrun swiftc scripts/wallpaper.swift -o build/wallpaper
 limit 20 build/wallpaper "$PWD/build/wallpaper.png"

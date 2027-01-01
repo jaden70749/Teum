@@ -3,10 +3,6 @@ import AppKit
 // 앱 아이콘. 빌드할 때 icns로 만들고, 설정 창에서도 그린다.
 @MainActor
 enum AppIcon {
-    // 틈에서 새어 나오는 빛의 색
-    static let light = [NSColor(srgbRed: 1, green: 0.77, blue: 0.36, alpha: 1), NSColor(srgbRed: 1, green: 0.42, blue: 0.49, alpha: 1),
-                        NSColor(srgbRed: 0.55, green: 0.42, blue: 1, alpha: 1), NSColor(srgbRed: 0.24, green: 0.66, blue: 1, alpha: 1)]
-
     static func png(pixels: Int) -> Data? {
         guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
                                             samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -32,6 +28,7 @@ enum AppIcon {
         NSGraphicsContext.saveGraphicsState()
         plate.addClip()
         // 틈 뒤의 빛
+        let light = [color(1, 0.77, 0.36), color(1, 0.42, 0.49), color(0.55, 0.42, 1), color(0.24, 0.66, 1)]
         NSGradient(colors: light)?.draw(in: NSRect(x: 100, y: 100, width: 824, height: 824), angle: -90)
         // 두 판. 위는 좁고 아래는 넓어서 문이 살짝 열린 것처럼 보인다.
         func panel(_ points: [NSPoint], _ start: NSColor, _ end: NSColor, angle: CGFloat) {

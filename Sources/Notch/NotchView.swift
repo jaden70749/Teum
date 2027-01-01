@@ -353,6 +353,13 @@ final class NotchView: FlippedView {
         wake()
     }
 
+    // 움직임 없이 바로 펼친 모습이 된다
+    func jump(to newTarget: NSSize) {
+        size = newTarget
+        speed = NSSize(width: 0, height: 0)
+        animate(to: newTarget, open: true)
+    }
+
     private func wake() {
         guard animation == nil else { return }
         lastTime = CACurrentMediaTime()

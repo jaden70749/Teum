@@ -166,6 +166,7 @@ final class ScreenNotch: NSObject {
         notch.onSwipe = { [weak self] direction in self?.swiped(direction) }
         notch.onSettled = { [weak self] in
             guard let self = self else { return }
+            if !self.notch.isOpen { self.removeGuide() }
             self.panel.setFrame(self.notch.isOpen ? self.openFrame() : self.closedFrame(), display: true)
         }
         notch.contextMenu = { [weak self] in self?.app.makeMenu() ?? NSMenu() }
@@ -250,7 +251,13 @@ final class ScreenNotch: NSObject {
 
     // 거울을 볼 때는 노치가 더 내려온다
     private func updateHeight() {
-        let extra = selected == .mirror ? MirrorPage.extraHeight : 0
+        let mirror = selected == .mirror ? MirrorPage.extraHeight : 0
+        var extra = mirror
+        if let guide = guide {
+            let base = notch.openSize.height - notch.extraHeight
+            extra = guideCovers ? guide.frame.height - base : mirror + guide.frame.height
+            guide.setFrameOrigin(NSPoint(x: 0, y: guideCovers ? 0 : info.size.height + Style.pageHeight + 24 + mirror))
+        }
         guard extra != notch.extraHeight else { return }
         let grows = extra > notch.extraHeight
         notch.extraHeight = extra
@@ -259,6 +266,44 @@ final class ScreenNotch: NSObject {
         // 커질 때는 창부터 넓히고, 작아질 때는 움직임이 끝난 뒤 줄인다
         if grows { panel.setFrame(openFrame(), display: true) }
         notch.animate(to: notch.openSize, open: true)
+    }
+
+    // MARK: 처음 안내
+    // 펼친 노치가 아래로 더 늘어나면서 고르는 칸이 나온다
+
+    private var guide: NSView?
+    private var guideCovers = false         // 홈까지 덮는지, 홈 아래에 붙는지
+
+    func showGuide(_ view: NSView, covers: Bool, isForward: Bool) {
+        let old = guide
+        // 홈을 덮고 있었다면 밀지 않고 그 자리에서 걷어 낸다
+        let slides = old != nil && !guideCovers && !covers
+        if let old = old { Animate.leave(old, dx: !slides ? 0 : isForward ? -40 : 40, scale: 1, duration: slides ? 0.15 : 0.3) { old.removeFromSuperview() } }
+        guide = view
+        guideCovers = covers
+        updateHeight()
+        notch.content.addSubview(view)
+        view.redrawAll()
+        guard !covers else { return }
+        Animate.reveal(view, delay: slides ? 0.12 : 0.2, dx: !slides ? 0 : isForward ? 40 : -40)
+        if !slides { Animate.reveal(home, delay: 0.1) }
+    }
+
+    // 언어를 바꿔 노치를 새로 만들었을 때, 펼쳐져 있던 것처럼 바로 펼친 모습으로 둔다
+    func openAtOnce() {
+        guard !notch.isOpen else { return }
+        select(.home)
+        updatePages()
+        panel.setFrame(openFrame(), display: true)
+        notch.jump(to: notch.openSize)
+        watchPointer()
+    }
+
+    private func removeGuide() {
+        guard guide != nil else { return }
+        guide?.removeFromSuperview()
+        guide = nil
+        updateHeight()
     }
 
     // MARK: 설정 반영
@@ -327,6 +372,16 @@ final class ScreenNotch: NSObject {
 
     // 접었다가 다시 펼쳐서 고른 움직임을 보여 준다
     func replay() {
+        if guide != nil {
+            // 고르는 중에는 접지 않고 움츠렸다가 다시 펴진다
+            notch.animate(to: NSSize(width: notch.openSize.width - 110, height: notch.openSize.height - 90), open: true)
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 260_000_000)
+                guard let self = self, self.notch.isOpen else { return }
+                self.notch.animate(to: self.notch.openSize, open: true)
+            }
+            return
+        }
         close()
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 450_000_000)
@@ -337,6 +392,7 @@ final class ScreenNotch: NSObject {
     // 따로 정하지 않으면 언제나 홈부터 보여 준다
     func open(_ tab: NotchTab = .home) {
         guard !notch.isOpen else { return }
+        if !app.isGuiding { removeGuide() }
         select(tab)
         app.closeAll(except: self)      // 한 번에 한 화면에서만 펼친다
         notch.peekText = nil
@@ -352,7 +408,7 @@ final class ScreenNotch: NSObject {
     }
 
     func close() {
-        guard notch.isOpen else { return }
+        guard notch.isOpen, !app.isGuiding else { return }
         openedByDrag = false
         isHovered = false
         ignoresHover = isPointer(over: notch.closedSize(hovered: true), slack: 4)

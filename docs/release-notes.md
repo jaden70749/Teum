@@ -1,4 +1,4 @@
-**New: a welcome tour.** The first time you open Teum, a line of light opens into a short guide. Click the real notch, pick your widgets and colors, and watch the notch change as you choose. Already using Teum? Find it in **Settings › About › Welcome tour**.
+**New: hello.** The first time you open Teum, the notch stretches down and says hello. Pick your widgets and colors right inside it. Already using Teum? Find it in **Settings › About › Welcome tour**.
 
 **Install or update**
 
@@ -12,4 +12,4 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-**처음 안내가 생겼어요.** Teum을 처음 켜면 빛나는 틈이 열리면서 노치를 눌러 보고, 위젯과 색을 고르도록 도와줘요. 이미 쓰고 있다면 **설정 › 정보 › 처음 안내**에서 볼 수 있어요. 위의 한 줄을 다시 실행하면 업데이트돼요.
+**Hello!** Teum을 처음 켜면 노치가 늘어나면서 hello가 써지고, 그 안에서 위젯과 색을 골라요. 이미 쓰고 있다면 **설정 › 정보 › 처음 안내**에서 볼 수 있어요. 위의 한 줄을 다시 실행하면 업데이트돼요.

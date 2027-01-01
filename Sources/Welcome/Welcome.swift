@@ -1,39 +1,36 @@
 import AppKit
 
 // MARK: - 환영 화면
-// 처음 켰을 때 노치를 직접 눌러 보고, 위젯과 색을 고르고, 권한을 켠다.
-// 고르는 것은 화면 위의 진짜 노치에 바로 나타난다.
+// 처음 켜면 노치가 아래로 쭉 늘어나면서 그 안에 hello가 써진다. 위젯과 색을 고르는 것도 모두 노치 안에서 한다.
+// 고르는 것은 바로 위의 진짜 화면에 나타난다. 글은 단계마다 한 줄만 쓴다.
 
 @MainActor
 final class WelcomeController: NSObject {
-    enum Step: Int, CaseIterable { case hello, notch, widgets, look, extras, done }
+    enum Step: Int, CaseIterable { case hello, widgets, look, extras }
 
     private(set) var step = Step.hello
     // 고르는 동안 노치가 접히지 않게 잡아 둔다
-    var holdsNotch: Bool { isRunning && [.notch, .widgets, .look].contains(step) }
+    var holdsNotch: Bool { isRunning }
     private(set) var isRunning = false
 
     private unowned let app: AppDelegate
     private let window: WelcomeWindow
-    private let stage: WelcomeStage
+    private let glass = NSVisualEffectView()
     private var page = FlippedView()
-    private let progress = WelcomeProgress(count: Step.allCases.count)
-    private let footer = FlippedView()
+    private var skip: PillButton!
     private var refreshers: [() -> Void] = []       // 바뀐 값을 화면에 다시 보여 주는 일들
     private var actions: [ActionBox] = []
     private var watcher: Timer?
-    private var sawOpen = false
-    private var onSeen: (() -> Void)?
+    // 권한을 묻는 창이 노치에 가리지 않게, 켜겠다고 한 것만 적어 두고 안내가 끝난 다음에 묻는다
+    private(set) var wantsLevels = Prefs[.replaceHUD]
+    private var wantsAgenda = false
 
-    private static let edge: CGFloat = 44
-    private var width: CGFloat { WelcomeStage.cardSize.width }
     private var notch: ScreenNotch? { app.guideNotch }
 
     init(app: AppDelegate) {
         self.app = app
         let place = (app.guideNotch?.info.screen ?? NSScreen.main)?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         window = WelcomeWindow(contentRect: place, styleMask: .borderless, backing: .buffered, defer: false)
-        stage = WelcomeStage(frame: NSRect(origin: .zero, size: place.size))
         super.init()
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -42,61 +39,97 @@ final class WelcomeController: NSObject {
         window.animationBehavior = .none
         window.appearance = NSAppearance(named: .darkAqua)
         window.title = "Teum"
-        window.contentView = stage
+        glass.material = .hudWindow
+        glass.blendingMode = .behindWindow
+        glass.state = .active
+        window.contentView = glass
         window.onKey = { [weak self] key in
             guard let self = self, self.isRunning else { return false }
-            if key == 36 || key == 76 { self.next() } else if key == 123 { self.back() } else { return false }
+            switch key {
+            case 36, 76: self.next()            // Return
+            case 123: self.back()               // 왼쪽 화살표
+            case 53: self.finish()              // Esc
+            default: return false
+            }
             return true
         }
-        if let notch = notch { stage.notchSize = notch.info.size }
-        footer.frame = NSRect(x: Self.edge, y: WelcomeStage.cardSize.height - 74, width: width - Self.edge * 2, height: 38)
+        skip = PillButton(frame: NSRect(x: 0, y: 0, width: 30, height: 30), symbol: "xmark", size: 11, fillAlpha: 0.12,
+                          help: tr("건너뛰기", "Skip")) { [weak self] in self?.finish() }
+        glass.addSubview(skip)
+        placeSkip()
+        NotificationCenter.default.addObserver(self, selector: #selector(cameForward), name: NSApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(stepAside), name: NSApplication.didResignActiveNotification, object: nil)
     }
+
+    // 메뉴 막대와 독까지 덮는다. 다른 앱으로 넘어가면 물러난다.
+    @objc private func cameForward() { window.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 1) }
+    @objc private func stepAside() { window.level = .normal }
+
+    private func placeSkip() { skip.setFrameOrigin(NSPoint(x: window.frame.width - 54, y: window.frame.height - 74)) }
 
     // MARK: 시작과 끝
 
     func start() {
-        isRunning = true
         app.closeAll()
+        isRunning = true
+        cameForward()
+        window.alphaValue = 0
         NSApplication.shared.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        let delay = stage.openUp()
-        stage.card.addSubview(footer)
-        footer.addSubview(progress)
-        progress.setFrameOrigin(NSPoint(x: 0, y: 6))
-        let skip = PillButton(frame: NSRect(x: width - 46, y: 18, width: 28, height: 28), symbol: "xmark", size: 11, fillAlpha: 0.06,
-                              help: tr("건너뛰기", "Skip")) { [weak self] in self?.finish() }
-        stage.card.addSubview(skip)
-        Animate.appear(skip, delay: delay + 0.4)
-        go(to: .hello, delay: delay)
+        fade(to: 1, seconds: 0.7)
+        Animate.appear(skip, delay: 3, scale: 1)
+        // 화면이 뿌예지는 동안 노치가 늘어나기 시작한다
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self?.greet(writes: true)
+        }
         let timer = Timer(timeInterval: 0.1, target: self, selector: #selector(watch), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
         watcher = timer
+    }
+
+    private func fade(to alpha: CGFloat, seconds: Double) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = seconds
+            window.animator().alphaValue = alpha
+        }
     }
 
     func finish() {
         guard isRunning else { return }
         isRunning = false
         Prefs.store.set(true, forKey: "welcomed")
+        NotificationCenter.default.removeObserver(self)
         watcher?.invalidate()
         watcher = nil
         app.closeAll()
-        for view in stage.card.subviews { Animate.leave(view, scale: 0.98, duration: 0.16) { view.isHidden = true } }
-        let arrival = stage.closeUp()
+        Animate.leave(skip, scale: 1, duration: 0.2) { self.skip.isHidden = true }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64(arrival * 1_000_000_000))
-            self.stage.splash()
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            self.fade(to: 0, seconds: 0.6)
             self.app.greet()
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            try? await Task.sleep(nanoseconds: 800_000_000)
             self.window.orderOut(nil)
+            self.askForPermissions()
             self.app.welcomeEnded(self)
         }
+    }
+
+    private func askForPermissions() {
+        if Prefs[.replaceHUD] != wantsLevels {
+            Prefs[.replaceHUD] = wantsLevels
+            if wantsLevels { Prefs[.hud] = true }
+            app.settings.onChange?()
+        }
+        if wantsAgenda { app.agenda.connect() }
     }
 
     // 모니터를 꽂거나 뺐을 때
     func fitScreen() {
         guard let notch = notch else { return }
         window.setFrame(notch.info.screen.frame, display: true)
-        stage.notchSize = notch.info.size
+        placeSkip()
+        if step == .hello { greet(writes: false) } else { go(to: step) }
     }
 
     func next() {
@@ -105,176 +138,123 @@ final class WelcomeController: NSObject {
     }
 
     private func back() {
-        if let before = Step(rawValue: step.rawValue - 1) { go(to: before) }
-    }
-
-    // MARK: 단계 넘기기
-
-    private func go(to new: Step, delay: Double = 0) {
-        let isForward = new.rawValue >= step.rawValue
-        let old = page
-        step = new
-        refreshers = []
-        actions = []
-        onSeen = nil
-        sawOpen = false
-        if old.superview != nil {
-            Animate.leave(old, dx: isForward ? -46 : 46, scale: 1, duration: 0.15) { old.removeFromSuperview() }
-        }
-        page = FlippedView(frame: NSRect(origin: .zero, size: NSSize(width: width, height: footer.frame.minY - 8)))
-        page.wantsLayer = true
-        switch new {
-        case .hello: hello(delay: delay)
-        case .notch: tryNotch()
-        case .widgets: pickWidgets()
-        case .look: pickLook()
-        case .extras: extras()
-        case .done: done()
-        }
-        // 다 만든 다음에 붙인다. 떠 있는 창에 하나씩 붙이면 가끔 글자가 안 그려진다.
-        stage.card.addSubview(page, positioned: .below, relativeTo: footer)
-        page.redrawAll()
-        Animate.reveal(page, delay: delay + (delay > 0 ? 0 : 0.12), dx: delay > 0 ? 0 : isForward ? 46 : -46)
-        buildFooter(delay: delay)
-        progress.show(new.rawValue)
-        refreshers.forEach { $0() }
-
-        stage.showWay(new == .notch && notch?.isOpen != true)
-        if new == .widgets || new == .look {
-            notch?.show(.home)
-        } else if new != .notch {
-            app.closeAll()
-        }
-    }
-
-    private func buildFooter(delay: Double) {
-        footer.subviews.filter { $0 !== progress }.forEach { $0.removeFromSuperview() }
-        let titles: [Step: String] = [.hello: tr("시작하기", "Get Started"), .done: tr("Teum 쓰기", "Start Using Teum")]
-        let main = WelcomeButton(title: titles[step] ?? tr("다음", "Continue"), isMain: true) { [weak self] in self?.next() }
-        main.setFrameOrigin(NSPoint(x: footer.bounds.width - main.frame.width, y: 0))
-        footer.addSubview(main)
-        let side: WelcomeButton
-        if step == .hello {
-            // 지금 쓰는 언어가 아닌 쪽으로 바꾼다
-            side = WelcomeButton(title: Prefs.isKorean ? "English" : "한국어", isMain: false) { [weak self] in self?.switchLanguage() }
-        } else {
-            side = WelcomeButton(title: tr("이전", "Back"), isMain: false) { [weak self] in self?.back() }
-        }
-        side.setFrameOrigin(NSPoint(x: main.frame.minX - side.frame.width - 6, y: 0))
-        footer.addSubview(side)
-        if delay > 0 { footer.subviews.forEach { Animate.appear($0, delay: delay + 0.35) } }
-    }
-
-    private func switchLanguage() {
-        Prefs.language = Prefs.isKorean ? .english : .korean
-        app.changeLanguage()
-        go(to: .hello)
-    }
-
-    // 노치가 열렸는지, 권한이 켜졌는지 지켜본다
-    @objc private func watch() {
-        if step == .notch, !sawOpen, notch?.isOpen == true {
-            sawOpen = true
-            stage.showWay(false)
-            onSeen?()
-        }
-        if step == .extras { refreshers.forEach { $0() } }
-        if step == .widgets { refreshers.forEach { $0() } }
-    }
-
-    private func save() { app.settings.onChange?() }
-
-    // MARK: 글
-
-    @discardableResult
-    private func heading(_ title: String, _ detail: String) -> (title: NSTextField, detail: NSTextField) {
-        let first = makeLabel(title, 27, .bold, frame: NSRect(x: Self.edge - 2, y: 38, width: width - Self.edge * 2, height: 35))
-        let second = makeLabel(detail, 14, .regular, Style.white(0.6), frame: NSRect(x: Self.edge - 2, y: 75, width: width - Self.edge * 2, height: 20))
-        page.addSubview(first)
-        page.addSubview(second)
-        return (first, second)
+        if let before = Step(rawValue: step.rawValue - 1), before.rawValue >= Step.widgets.rawValue { go(to: before) }
     }
 
     // MARK: 1. 인사
 
-    private func hello(delay: Double) {
-        let slit = SlitView(frame: NSRect(x: width / 2 - 3, y: 74, width: 6, height: 96))
-        page.addSubview(slit)
-        page.addSubview(makeLabel("Teum", 52, .bold, frame: NSRect(x: 40, y: 194, width: width - 80, height: 64), align: .center))
-        page.addSubview(makeLabel(tr("맥에 남는 틈을 위젯으로.", "Widgets for the gap in your Mac."), 17, .medium, Style.white(0.66),
-                                  frame: NSRect(x: 40, y: 262, width: width - 80, height: 24), align: .center))
+    // 늘어난 노치를 통째로 덮고 그 위에 쓴다. 덮은 것이 사라지면 아래에 있던 홈이 나타난다.
+    private func greet(writes: Bool) {
+        guard isRunning, step == .hello, let notch = notch else { return }
+        let top = notch.info.size.height
+        page = BlackView(frame: NSRect(x: 0, y: 0, width: Style.openWidth, height: top + 282))
+        page.wantsLayer = true
+        let hand = HandwritingView()
+        hand.setFrameOrigin(NSPoint(x: ((page.bounds.width - hand.frame.width) / 2).rounded(), y: top + 14))
+        page.addSubview(hand)
+        hand.write(after: writes ? 0.55 : nil)
+
+        let main = WelcomeButton(title: tr("시작하기", "Get Started"), isMain: true) { [weak self] in self?.next() }
+        main.setFrameOrigin(NSPoint(x: ((page.bounds.width - main.frame.width) / 2).rounded(), y: page.bounds.height - 60))
+        // 지금 쓰는 언어가 아닌 쪽으로 바꾼다
+        let other = WelcomeButton(title: Prefs.isKorean ? "English" : "한국어", isMain: false) { [weak self] in self?.switchLanguage() }
+        other.setFrameOrigin(NSPoint(x: page.bounds.width - other.frame.width - 16, y: page.bounds.height - 57))
+        page.addSubview(main)
+        page.addSubview(other)
+        notch.showGuide(page, covers: true, isForward: true)
+        // 다 쓸 때쯤 버튼이 나타난다
+        if writes {
+            for view in [main, other] { Animate.appear(view, delay: 2.9, scale: 1) }
+            notch.open()
+        } else {
+            notch.openAtOnce()
+        }
     }
 
-    // MARK: 2. 노치 눌러 보기
+    private func switchLanguage() {
+        Prefs.language = Prefs.isKorean ? .english : .korean
+        app.changeLanguage()            // 노치까지 새로 만들어진다
+        greet(writes: false)
+    }
 
-    private func tryNotch() {
-        let text = heading(tr("노치를 눌러 보세요", "Click the notch"),
-                           tr("화면 맨 위, 빛이 가리키는 검은 부분이에요.", "It's the black area at the top, where the light points."))
-        let wide = width - Self.edge * 2
-        let click = WelcomeWay(frame: NSRect(x: Self.edge, y: 122, width: wide, height: 60), symbol: "cursorarrow.click.2",
-                               title: tr("누르면 펼쳐져요", "Click to open"), detail: tr("다시 누르거나 다른 곳을 누르면 접혀요.", "Click again, or anywhere else, to close."))
-        let swipe = WelcomeWay(frame: NSRect(x: Self.edge, y: 192, width: wide, height: 60), symbol: "hand.draw.fill",
-                               title: tr("두 손가락으로 아래로 쓸어도 돼요", "Or swipe down with two fingers"),
-                               detail: tr("펼친 다음 옆으로 쓸면 탭이 바뀌어요.", "Once it's open, swipe sideways to change tabs."))
-        let keys = WelcomeWay(frame: NSRect(x: Self.edge, y: 262, width: wide, height: 60), symbol: "keyboard.fill",
-                              title: Prefs.hotKey == .none ? tr("단축키로도 열 수 있어요", "Or use a shortcut")
-                                  : tr("단축키는 \(Prefs.hotKey.name)", "Shortcut: \(Prefs.hotKey.name)"),
-                              detail: Prefs.hotKey == .none ? tr("설정의 일반에서 정하면 돼요.", "Choose one in Settings › General.")
-                                  : tr("어떤 앱을 쓰고 있어도 열려요.", "Opens it from any app."))
-        [click, swipe, keys].forEach { page.addSubview($0) }
-        onSeen = {
-            click.setDone()
-            text.title.stringValue = tr("좋아요, 이렇게 펼쳐져요", "That's it")
-            text.detail.stringValue = tr("이제 여기에 무엇을 놓을지 골라 볼게요.", "Next, choose what goes in it.")
-            Animate.crossfade(text.title)
-            Animate.crossfade(text.detail)
+    // 위젯 미리보기의 시계와 음악을 계속 새로 고친다
+    @objc private func watch() {
+        if step == .widgets { refreshers.forEach { $0() } }
+    }
+
+    // MARK: 단계 넘기기
+
+    private func go(to new: Step) {
+        let isForward = new.rawValue >= step.rawValue
+        step = new
+        refreshers = []
+        actions = []
+        let heights: [Step: CGFloat] = [.widgets: 214, .look: 224, .extras: 244]
+        page = FlippedView(frame: NSRect(x: 0, y: 0, width: Style.openWidth, height: heights[new] ?? 0))
+        page.wantsLayer = true
+        switch new {
+        case .widgets: pickWidgets()
+        case .look: pickLook()
+        default: extras()
         }
+        buildButtons()
+        refreshers.forEach { $0() }
+        notch?.showGuide(page, covers: false, isForward: isForward)
+        notch?.show(.home)
+    }
+
+    private func heading(_ text: String) {
+        let line = NSBox(frame: NSRect(x: Style.margin, y: 0, width: page.bounds.width - Style.margin * 2, height: 1))
+        line.boxType = .custom
+        line.borderWidth = 0
+        line.fillColor = Style.white(0.12)
+        page.addSubview(line)
+        page.addSubview(makeLabel(text, 17, .semibold, frame: NSRect(x: 120, y: 13, width: page.bounds.width - 240, height: 23), align: .center))
+    }
+
+    private func buildButtons() {
+        let y = page.bounds.height - 54
+        let main = WelcomeButton(title: step == .extras ? tr("완료", "Done") : tr("다음", "Continue"), isMain: true) { [weak self] in self?.next() }
+        main.setFrameOrigin(NSPoint(x: ((page.bounds.width - main.frame.width) / 2).rounded(), y: y))
+        page.addSubview(main)
+        guard step != .widgets else { return }
+        page.addSubview(PillButton(frame: NSRect(x: Style.margin, y: y + 2, width: 32, height: 32), symbol: "chevron.left", size: 12,
+                                   help: tr("이전", "Back")) { [weak self] in self?.back() })
+    }
+
+    private func save() {
+        app.settings.onChange?()
+        refreshers.forEach { $0() }
     }
 
     // MARK: 3. 위젯 고르기
 
     private func pickWidgets() {
-        heading(tr("홈에 놓을 위젯을 고르세요", "Pick your widgets"),
-                tr("누르면 위의 노치에 바로 나타나요.", "They show up in the notch above as you click."))
-        let scale: CGFloat = 0.66
-        let gap: CGFloat = 12
-        let tall = Style.pageHeight * scale + 20
-        var x = Self.edge
-        var y: CGFloat = 114
+        heading(tr("위젯 고르기", "Pick your widgets"))
+        let meter = SlotMeter(frame: NSRect(x: page.bounds.width - Style.margin - 76, y: 23, width: 76, height: 5))
+        page.addSubview(meter)
+        // 노치 안에서 한 줄에 모두 놓는다. 음악만 두 칸 너비다.
+        let gap: CGFloat = 10
+        let units = WidgetKind.allCases.reduce(0) { $0 + CGFloat($1.slots) }
+        let unit = ((page.bounds.width - Style.margin * 2 - gap * (units - 1)) / units).rounded(.down)
+        let scale = unit / 137
+        var x = ((page.bounds.width - unit * units - gap * (units - 1)) / 2).rounded()
         var cells: [(kind: WidgetKind, view: GalleryCell)] = []
-        for (index, kind) in WidgetKind.allCases.enumerated() {
-            if index == 3 {
-                x = Self.edge
-                y += tall + 8
-            }
-            let wide = ((CGFloat(kind.slots) * 137 + CGFloat(kind.slots - 1) * WidgetKind.gap) * scale).rounded()
-            let cell = GalleryCell(frame: NSRect(x: x, y: y, width: wide, height: tall), kind: kind, context: app.settings.context, scale: scale) { [weak self] in
+        for kind in WidgetKind.allCases {
+            let wide = unit * CGFloat(kind.slots) + gap * CGFloat(kind.slots - 1)
+            let cell = GalleryCell(frame: NSRect(x: x, y: 48, width: wide, height: Style.pageHeight * scale + 20), kind: kind,
+                                   context: app.settings.context, scale: scale) { [weak self] in
                 guard Prefs.toggleWidget(kind) else { return NSSound.beep() }
                 self?.save()
-                self?.refreshers.forEach { $0() }
             }
             cells.append((kind, cell))
             page.addSubview(cell)
             x += wide + gap
         }
-
-        let side = FlippedView(frame: NSRect(x: 490, y: 114, width: width - 490 - Self.edge, height: 120))
-        let count = makeLabel("", 13, .semibold, frame: NSRect(x: -2, y: 0, width: 112, height: 18))
-        let meter = SlotMeter(frame: NSRect(x: 0, y: 26, width: 104, height: 12))
-        let note = NSTextField(wrappingLabelWithString: tr("음악은 두 칸을 써요.", "Music takes two spaces."))
-        note.font = Style.font(12)
-        note.textColor = Style.white(0.52)
-        note.isSelectable = false
-        note.frame = NSRect(x: -2, y: 48, width: 112, height: 50)
-        let parts: [NSView] = [count, meter, note]
-        parts.forEach { side.addSubview($0) }
-        page.addSubview(side)
-
         refreshers.append {
             let chosen = Prefs.visibleWidgets
             let used = chosen.reduce(0) { $0 + $1.slots }
             meter.used = used
-            count.stringValue = tr("\(WidgetKind.slotCount)칸 중 \(used)칸", "\(used) of \(WidgetKind.slotCount) spaces")
             for cell in cells {
                 cell.view.refresh()
                 cell.view.show(isUsed: chosen.contains(cell.kind), fits: used + cell.kind.slots <= WidgetKind.slotCount)
@@ -285,26 +265,20 @@ final class WelcomeController: NSObject {
     // MARK: 4. 꾸미기
 
     private func pickLook() {
-        heading(tr("내 마음대로 꾸며 보세요", "Make it yours"),
-                tr("테두리와 배경 같은 것도 나중에 설정에서 바꿀 수 있어요.", "There's more in Settings, like borders and backgrounds."))
-        let column: CGFloat = 176
-        func name(_ text: String, _ y: CGFloat) {
-            page.addSubview(makeLabel(text, 14, .medium, Style.white(0.72), frame: NSRect(x: Self.edge - 2, y: y, width: 124, height: 19)))
-        }
-
-        name(tr("강조 색", "Accent color"), 125)
-        let palette = FlippedView(frame: NSRect(x: column - 4, y: 118, width: 300, height: 34))
-        for (index, title) in Prefs.accentNames.enumerated() {
-            let dot = ColorDot(frame: NSRect(x: CGFloat(index) * 42, y: 0, width: 34, height: 34))
+        heading(tr("꾸미기", "Make it yours"))
+        let spacing: CGFloat = 38
+        let count = CGFloat(Prefs.accents.count)
+        let palette = FlippedView(frame: NSRect(x: 24, y: 58, width: spacing * count, height: 32))
+        for (index, name) in Prefs.accentNames.enumerated() {
+            let dot = ColorDot(frame: NSRect(x: CGFloat(index) * spacing + 3, y: 0, width: 32, height: 32))
             dot.color = Prefs.accents[index]
-            dot.toolTip = title
+            dot.toolTip = name
             dot.setAccessibilityElement(true)
             dot.setAccessibilityRole(.button)
-            dot.setAccessibilityLabel(title)
+            dot.setAccessibilityLabel(name)
             dot.onClick = { [weak self] in
                 Prefs.accentIndex = index
                 self?.save()
-                self?.refreshers.forEach { $0() }
                 // 강조 색이 가장 잘 보이는 화면을 보여 준다
                 if Prefs[.timer] { self?.notch?.show(.timer) }
             }
@@ -313,35 +287,35 @@ final class WelcomeController: NSObject {
         }
         page.addSubview(palette)
 
-        name(tr("달력", "Calendar"), 212)
-        for (index, title) in Prefs.Look.calendarStyle.names.enumerated() {
+        for (index, name) in Prefs.Look.calendarStyle.names.enumerated() {
             let widget = CalendarWidget(kind: .calendar, context: app.settings.context)
             widget.fixedStyle = index
-            let preview = WidgetPreview(widget: widget, scale: 0.6)
-            preview.frame = NSRect(x: 12, y: 11, width: 178, height: 86)
-            let cell = LookCell(frame: NSRect(x: column + CGFloat(index) * 216, y: 168, width: 202, height: 128), title: title,
-                                pictureHeight: 108, picture: preview, refresh: { preview.refresh() }) { [weak self] in
+            let preview = WidgetPreview(widget: widget, scale: 0.47)
+            preview.frame = NSRect(x: 9, y: 9, width: 142, height: 69)
+            let cell = LookCell(frame: NSRect(x: page.bounds.width - Style.margin - 332 + CGFloat(index) * 172, y: 48, width: 160, height: 107), title: name,
+                                pictureHeight: 87, picture: preview, refresh: { preview.refresh() }) { [weak self] in
                 Prefs[.calendarStyle] = index
                 self?.save()
-                self?.refreshers.forEach { $0() }
                 self?.notch?.show(.home)
             }
             refreshers.append { cell.refresh(isChosen: Prefs[.calendarStyle] == index) }
             page.addSubview(cell)
         }
 
-        name(tr("펼치는 느낌", "Motion"), 323)
         let motion = NSSegmentedControl(labels: Prefs.Motion.allCases.map { $0.name }, trackingMode: .selectOne, target: nil, action: nil)
-        motion.controlSize = .large
         motion.sizeToFit()
-        motion.setFrameOrigin(NSPoint(x: column, y: 316))
+        motion.setFrameOrigin(NSPoint(x: (24 + spacing * count / 2 - motion.frame.width / 2).rounded(), y: 113))
+        motion.setAccessibilityLabel(tr("펼치는 느낌", "Motion"))
         connect(motion) { [weak self, weak motion] in
             guard let index = motion?.selectedSegment, let choice = Prefs.Motion(rawValue: index) else { return }
             Prefs.motion = choice
             self?.save()
             self?.notch?.replay()
         }
-        refreshers.append { motion.selectedSegment = Prefs.motion.rawValue }
+        refreshers.append {
+            motion.selectedSegment = Prefs.motion.rawValue
+            motion.selectedSegmentBezelColor = Style.accent        // 노치 창은 늘 비활성이라 색을 직접 준다
+        }
         page.addSubview(motion)
     }
 
@@ -352,44 +326,24 @@ final class WelcomeController: NSObject {
         control.action = #selector(ActionBox.fire)
     }
 
-    // MARK: 5. 더 편하게
+    // MARK: 5. 마지막으로
 
     private func extras() {
-        heading(tr("조금 더 편하게", "A few extras"), tr("모두 선택이에요. 나중에 설정에서도 켤 수 있어요.", "All optional. You can change these in Settings anytime."))
-
-        let login = makeSwitch({ Installer.opensAtLogin }) { Installer.opensAtLogin = $0 }
-        let levels = makeSwitch({ Prefs[.replaceHUD] }) { [weak self] in
-            Prefs[.replaceHUD] = $0
-            if $0 { Prefs[.hud] = true }
-            self?.save()                // 켜면 손쉬운 사용 권한을 물어본다
-        }
-        let clips = makeSwitch({ Prefs[.clipboard] }) { [weak self] in
-            Prefs[.clipboard] = $0
-            self?.save()
-        }
-        let calendar = NSButton(title: tr("연결…", "Connect…"), target: nil, action: nil)
-        calendar.bezelStyle = .rounded
-        calendar.frame = NSRect(x: 0, y: 0, width: 96, height: 28)
+        heading(tr("마지막으로", "One last thing"))
+        let login = makeSwitch(tr("로그인할 때 켜기", "Open at login"), { Installer.opensAtLogin }) { Installer.opensAtLogin = $0 }
+        let levels = makeSwitch(tr("맥의 밝기·음량 표시 대신하기", "Replace the brightness and volume display"),
+                                { [weak self] in self?.wantsLevels == true }) { [weak self] in self?.wantsLevels = $0 }
         let agenda = app.agenda
-        connect(calendar) { agenda.connect() }
-        refreshers.append {
-            calendar.title = agenda.isAllowed ? tr("연결됨", "Connected") : tr("연결…", "Connect…")
-            calendar.isEnabled = !agenda.isAllowed
-        }
-
-        page.addSubview(SettingsGroup(x: Self.edge, y: 118, width: width - Self.edge * 2, rows: [
-            .init(title: tr("로그인할 때 자동으로 켜기", "Open at login"), note: nil, control: login),
-            .init(title: tr("밝기와 음량을 노치에서만 보기", "Show brightness and volume only in the notch"),
-                  note: tr("맥의 기본 표시를 대신해요. 손쉬운 사용 권한이 필요해요.", "Replaces the Mac's own display. Needs Accessibility access."), control: levels),
-            .init(title: tr("다음 일정 보기", "Show your next event"),
-                  note: tr("캘린더를 읽기만 하고, 바꾸거나 보내지 않아요.", "Only reads your calendar. Nothing is changed or sent."), control: calendar),
-            .init(title: tr("클립보드 기록하기", "Keep clipboard history"),
-                  note: tr("앱을 끄면 지워져요. 암호 앱에서 복사한 것은 남기지 않아요.", "Cleared when you quit. Password apps are skipped."), control: clips),
-        ]))
+        let events = makeSwitch(tr("캘린더의 다음 일정 보기", "Show your next calendar event"),
+                                { [weak self] in agenda.isAllowed || self?.wantsAgenda == true }) { [weak self] in self?.wantsAgenda = $0 }
+        page.addSubview(SettingsGroup(x: Style.margin, y: 48, width: page.bounds.width - Style.margin * 2, rows: [login, levels, events].map {
+            SettingsGroup.Row(title: $0.accessibilityLabel() ?? "", note: nil, control: $0)
+        }))
     }
 
-    private func makeSwitch(_ value: @escaping () -> Bool, _ change: @escaping @MainActor (Bool) -> Void) -> NSSwitch {
+    private func makeSwitch(_ name: String, _ value: @escaping () -> Bool, _ change: @escaping @MainActor (Bool) -> Void) -> NSSwitch {
         let control = NSSwitch(frame: NSRect(x: 0, y: 0, width: 38, height: 22))
+        control.setAccessibilityLabel(name)
         connect(control) { [weak control] in
             change(control?.state == .on)
             control?.state = value() ? .on : .off
@@ -401,27 +355,30 @@ final class WelcomeController: NSObject {
         return control
     }
 
-    // MARK: 6. 끝
-
-    private func done() {
-        heading(tr("다 됐어요", "You're all set"), tr("설정은 펼친 노치의 톱니바퀴를 누르면 나와요.", "For Settings, click the gear in the open notch."))
-        let tips = [
-            ("tray.and.arrow.down.fill", tr("파일을 노치로 끌어다 놓으면 보관함에 담겨요.", "Drag files onto the notch to keep them on the shelf.")),
-            ("timer", tr("타이머를 켜 두면 접힌 노치에도 남은 시간이 보여요.", "Start a timer and the time left stays beside the notch.")),
-            ("music.note", tr("음악을 틀면 앨범과 재생 버튼이 나타나요.", "Play music and the cover and controls appear.")),
-        ]
-        let gap: CGFloat = 12
-        let wide = (width - Self.edge * 2 - gap * 2) / 3
-        for (index, tip) in tips.enumerated() {
-            page.addSubview(WelcomeTip(frame: NSRect(x: Self.edge + CGFloat(index) * (wide + gap), y: 124, width: wide, height: 168),
-                                       symbol: tip.0, text: tip.1))
+    #if DEMO
+    private func find(_ name: String) -> NSView? {
+        func look(_ view: NSView) -> NSView? {
+            if view.isHidden { return nil }
+            if view.accessibilityLabel() == name, view is Clickable || view is NSControl { return view }
+            for child in view.subviews.reversed() { if let found = look(child) { return found } }
+            return nil
         }
+        return (page.window == nil ? nil : look(page)) ?? look(glass)
     }
 
-    #if DEMO
-    func refresh() { refreshers.forEach { $0() } }
+    // 이름이 같은 부품의 자리. 화면 왼쪽 위가 (0, 0)이다.
+    func place(of name: String) -> NSRect? {
+        guard let view = find(name), let home = view.window else { return nil }
+        let box = home.convertToScreen(view.convert(view.bounds, to: nil))
+        return NSRect(x: box.minX - window.frame.minX, y: window.frame.maxY - box.maxY, width: box.width, height: box.height)
+    }
 
-    // 진짜 마우스로 누른 것처럼 창의 한 곳을 누른다
-    func press(_ x: CGFloat, _ y: CGFloat) { Demo.press(window, at: stage.card.convert(NSPoint(x: x, y: y), to: nil)) }
+    // 진짜 마우스로 누른 것처럼 누른다
+    func press(_ name: String, at part: CGFloat = 0.5) -> Bool {
+        guard let view = find(name), let home = view.window else { return false }
+        let box = view.convert(view.bounds, to: nil)
+        Demo.press(home, at: NSPoint(x: box.minX + box.width * part, y: box.midY))
+        return true
+    }
     #endif
 }
