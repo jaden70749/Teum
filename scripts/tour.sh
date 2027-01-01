@@ -62,6 +62,35 @@ drags() {
     pkill -x Teum
     sleep 1
 }
+clicks() {
+    xcrun swiftc scripts/drag.swift -o build/drag
+    defaults write $id screenshots -bool false
+    click() { echo "== $1" >>"$out/click.txt"; build/drag click "$2" "$3"; limit 20 screencapture -x "$out/click-$((++shot)).png"; }
+    shot=0
+    TEUM_FILL=1 TEUM_SCENE=click:2 TEUM_PICTURE="$PWD/docs/hero.png" build/Teum.app/Contents/MacOS/Teum 2>>"$out/click.txt" &
+    sleep 5
+    click "copy the words in a picture" 423 129
+    click "choose the first file" 254 100
+    click "remove it" 778 170
+    click "choose a file" 254 100
+    click "press the empty part" 620 100
+    click "choose again" 254 100
+    click "cancel" 226 15
+    pkill -x Teum; sleep 1
+    TEUM_FILL=1 TEUM_SCENE=click:5 build/Teum.app/Contents/MacOS/Teum 2>>"$out/click.txt" &
+    sleep 5
+    click "choose a clip" 333 69
+    click "choose another" 430 100
+    click "cancel" 226 15
+    pkill -x Teum
+}
+if [ "${1:-}" = click ]; then
+    defaults delete $id 2>/dev/null
+    defaults write $id language -int 1
+    defaults write $id imported -bool true
+    clicks
+    exit 0
+fi
 if [ "${1:-}" = drag ]; then
     defaults delete $id 2>/dev/null
     defaults write $id language -int 1
@@ -90,6 +119,7 @@ if [ "${1:-}" = check ]; then
     still pick-clips pick:5
     TEUM_SILENT=1 still closed none
     drags
+    clicks
     for try in 1 2 3; do        # 녹화 프로그램이 가끔 멈춘다
         TEUM_FILL=1 TEUM_SCENE=gems TEUM_DELAY=2.5 TEUM_PICTURE="$PWD/docs/hero.png" build/Teum.app/Contents/MacOS/Teum &
         sleep 1

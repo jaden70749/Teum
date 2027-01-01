@@ -37,6 +37,17 @@ enum Demo {
                     FileHandle.standardError.write(Data("shelf \(app?.shelfStore.files.map { $0.lastPathComponent } ?? [])\n".utf8))
                     app?.refresh()
                 }
+            case "click":
+                // 누를 때마다 무엇이 바뀌었는지 적는다
+                if let picture = environment["TEUM_PICTURE"] { app.shelfStore.add([URL(fileURLWithPath: picture)]) }
+                if let tab = NotchTab(rawValue: Int(parts.last ?? "") ?? 0) { app.notches.first?.show(tab) }
+                var last = ""
+                while true {
+                    let state = "state files \(app.shelfStore.files.count) clips \(app.clips.clips.count) chosen \(app.notches.first?.demoChoice ?? -1) copied \(NSPasteboard.general.string(forType: .string)?.prefix(12) ?? "")"
+                    if state != last { FileHandle.standardError.write(Data((state + "\n").utf8)) }
+                    last = state
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
             case "gems":
                 // 새로 생긴 작은 기능들을 차례로 보여 준다
                 func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }

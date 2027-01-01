@@ -1,7 +1,7 @@
-**Improved**
+**Fixed**
 
-- **Selecting works like Photos.** While you pick files or clips, the top row shows Cancel, how many you picked, and Select All. Esc or a click on empty space cancels too.
-- **A quieter notch.** The shelf's file count no longer stays beside the notch.
+- Clicks on shelf files and their buttons no longer get lost when your hand moves a little.
+- The small X on shelf files is gone. Select files and press the trash button instead.
 
 **Install or update**
 
@@ -15,7 +15,7 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-**나아진 것**
+**고친 것**
 
-- **사진 앱 같은 선택.** 파일이나 복사 항목을 고르는 동안 윗줄에 취소, 고른 개수, 모두 선택 표시. Esc나 빈 곳 클릭으로도 취소
-- **더 조용한 노치.** 보관함 파일 개수가 노치 옆에 계속 떠 있지 않음
+- 손이 살짝만 움직여도 보관함 파일과 버튼의 클릭이 사라지던 문제
+- 보관함 파일의 작은 X 버튼 제거. 파일을 고른 뒤 휴지통으로 빼기

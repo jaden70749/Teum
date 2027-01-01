@@ -87,6 +87,9 @@ class Clickable: FlippedView {
         for _ in 0..<(holdTicks > 45 ? 5 : holdTicks > 22 ? 2 : 1) { onClick?() }
     }
 
+    // 누른 채 살짝 움직인 것을 뒤에 있는 상자로 넘기지 않는다. 넘기면 그쪽이 끌기로 받아서 클릭이 사라진다.
+    override func mouseDragged(with event: NSEvent) {}
+
     func cancelPress() { isPressed = false }
     override func mouseUp(with event: NSEvent) {
         isPressed = false

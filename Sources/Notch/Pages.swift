@@ -232,9 +232,9 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     var onDrag: ((_ isDragging: Bool) -> Void)?
     var dragged: (() -> [ShelfItemView])?           // 함께 끌려 나갈 것들. 고른 것이 있으면 여러 개다.
     private let picture: NSImageView
-    private let removeButton: PillButton
     private var isDragging = false
     private var leaving: [ShelfItemView] = []
+    private var pressedAt = NSPoint.zero
     var isChosen = false {
         didSet {
             guard isChosen != oldValue else { return }
@@ -250,8 +250,6 @@ final class ShelfItemView: Clickable, NSDraggingSource {
         self.url = url
         self.onRemove = onRemove
         picture = NSImageView(frame: NSRect(x: 16, y: 12, width: 60, height: 60))
-        removeButton = PillButton(frame: NSRect(x: 70, y: 4, width: 18, height: 18), symbol: "xmark", size: 8,
-                                  fillAlpha: 0.3, help: tr("보관함에서 빼기", "Remove from shelf"), action: onRemove)
         super.init(frame: NSRect(x: 0, y: 0, width: 92, height: 112))
         radius = 14
         toolTip = url.lastPathComponent
@@ -262,7 +260,6 @@ final class ShelfItemView: Clickable, NSDraggingSource {
         picture.image = NSWorkspace.shared.icon(forFile: url.path)
         addSubview(picture)
         addSubview(makeLabel(url.lastPathComponent, 10.5, .medium, Style.white(0.85), frame: NSRect(x: 6, y: 84, width: 80, height: 16), align: .center))
-        addSubview(removeButton)
         addReadButton()
         mark.isHidden = true
         addSubview(mark)
@@ -271,10 +268,7 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     }
 
     // 작은 버튼은 마우스를 올렸을 때만 보여 준다
-    private func showTools(_ show: Bool) {
-        removeButton.isHidden = !show
-        readButton?.isHidden = !show
-    }
+    private func showTools(_ show: Bool) { readButton?.isHidden = !show }
     override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); showTools(true) }
     override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); showTools(false) }
 
@@ -330,7 +324,6 @@ final class ShelfItemView: Clickable, NSDraggingSource {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        if !removeButton.isHidden, removeButton.frame.contains(local) { return removeButton }
         if let read = readButton, !read.isHidden, read.frame.contains(local) { return read }
         return super.hitTest(point)
     }
@@ -338,6 +331,7 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
         isDragging = false
+        pressedAt = event.locationInWindow
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -346,7 +340,9 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard !isDragging else { return }
+        // 손이 살짝 떨린 것은 끌기가 아니다
+        let moved = hypot(event.locationInWindow.x - pressedAt.x, event.locationInWindow.y - pressedAt.y)
+        guard !isDragging, moved > 4 else { return }
         isDragging = true
         leaving = dragged?() ?? [self]
         let items = leaving.map { view -> NSDraggingItem in

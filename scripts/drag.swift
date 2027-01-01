@@ -30,6 +30,21 @@ final class Box: NSView, NSDraggingSource {
 
 setvbuf(stdout, nil, _IONBF, 0)
 let words = CommandLine.arguments
+if words[1] == "click" {        // 마우스를 옮겨 가서 누른다: drag click <x> <y>
+    let spot = CGPoint(x: Double(words[2])!, y: Double(words[3])!)
+    for step in 0...20 {
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: spot.x, y: spot.y + 60 - Double(step) * 3), mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.02)
+    }
+    Thread.sleep(forTimeInterval: 0.5)
+    // 사람 손처럼 누른 채 조금 떨린다
+    for (type, shake) in [(CGEventType.leftMouseDown, 0.0), (.leftMouseDragged, 1), (.leftMouseDragged, 2), (.leftMouseUp, 2)] {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: spot.x + shake, y: spot.y), mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.06)
+    }
+    Thread.sleep(forTimeInterval: 0.6)
+    exit(0)
+}
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let screen = NSScreen.main!.frame
