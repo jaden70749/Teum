@@ -235,13 +235,12 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     private let removeButton: PillButton
     private var isDragging = false
     private var leaving: [ShelfItemView] = []
-    private let mark = makeIcon("checkmark.circle.fill", 17, Style.accent, frame: NSRect(x: 4, y: 4, width: 20, height: 20))
+    private let name: NSTextField
     var isChosen = false {
         didSet {
             guard isChosen != oldValue else { return }
-            mark.isHidden = !isChosen
-            mark.contentTintColor = Style.accent
-            if isChosen { Animate.pop(mark, from: 0.6) }
+            name.textColor = isChosen ? .white : Style.white(0.85)
+            setAccessibilitySelected(isChosen)
             needsDisplay = true
         }
     }
@@ -249,28 +248,42 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     init(url: URL, onRemove: @escaping () -> Void) {
         self.url = url
         self.onRemove = onRemove
-        picture = NSImageView(frame: NSRect(x: 14, y: 12, width: 64, height: 64))
+        picture = NSImageView(frame: NSRect(x: 16, y: 12, width: 60, height: 60))
+        name = makeLabel(url.lastPathComponent, 10.5, .medium, Style.white(0.85), frame: NSRect(x: 6, y: 86, width: 80, height: 16), align: .center)
         removeButton = PillButton(frame: NSRect(x: 70, y: 4, width: 18, height: 18), symbol: "xmark", size: 8,
                                   fillAlpha: 0.3, help: tr("보관함에서 빼기", "Remove from shelf"), action: onRemove)
         super.init(frame: NSRect(x: 0, y: 0, width: 92, height: 112))
         radius = 14
-        fillAlpha = 0.07
         toolTip = url.lastPathComponent
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(url.lastPathComponent)
         picture.imageScaling = .scaleProportionallyUpOrDown
         picture.image = NSWorkspace.shared.icon(forFile: url.path)
         addSubview(picture)
-        addSubview(makeLabel(url.lastPathComponent, 10.5, .medium, Style.white(0.85),
-                             frame: NSRect(x: 6, y: 84, width: 80, height: 16), align: .center))
+        addSubview(name)
         addSubview(removeButton)
         addReadButton()
-        mark.isHidden = true
-        addSubview(mark)
+        showTools(false)
         loadThumbnail()
     }
 
+    // 작은 버튼은 마우스를 올렸을 때만 보여 준다
+    private func showTools(_ show: Bool) {
+        removeButton.isHidden = !show
+        readButton?.isHidden = !show
+    }
+    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); showTools(true) }
+    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); showTools(false) }
+
+    // Finder처럼 고른 것은 그림 뒤를 밝게, 이름 뒤를 강조 색으로 칠한다
     override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        if isChosen { drawRing(self) }
+        Style.white(isChosen ? 0.18 : isHovered ? 0.08 : 0).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 9, y: 5, width: 74, height: 74), xRadius: 12, yRadius: 12).fill()
+        guard isChosen else { return }
+        let width = min(name.attributedStringValue.size().width + 12, 90)
+        Style.accent.setFill()
+        NSBezierPath(roundedRect: NSRect(x: (bounds.width - width) / 2, y: 84.5, width: width, height: 18), xRadius: 5, yRadius: 5).fill()
     }
 
     private var draggingItem: NSDraggingItem {
@@ -320,8 +333,8 @@ final class ShelfItemView: Clickable, NSDraggingSource {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        if removeButton.frame.contains(local) { return removeButton }
-        if let read = readButton, read.frame.contains(local) { return read }
+        if !removeButton.isHidden, removeButton.frame.contains(local) { return removeButton }
+        if let read = readButton, !read.isHidden, read.frame.contains(local) { return read }
         return super.hitTest(point)
     }
 
@@ -364,20 +377,11 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     }
 }
 
-// 고른 것 둘레의 테두리
-@MainActor
-private func drawRing(_ view: Clickable) {
-    let ring = NSBezierPath(roundedRect: view.bounds.insetBy(dx: 1, dy: 1), xRadius: view.radius - 1, yRadius: view.radius - 1)
-    ring.lineWidth = 2
-    Style.accent.setStroke()
-    ring.stroke()
-}
-
 // 누르면 고른 파일을(없으면 모두), 여기에 파일을 끌어다 놓으면 그 파일만 AirDrop으로 보낸다
 final class AirDropTile: Clickable {
-    private let label = makeLabel("AirDrop", 12, .semibold, frame: NSRect(x: 0, y: 64, width: 92, height: 17), align: .center)
+    private let label = makeLabel("AirDrop", 12, .semibold, frame: NSRect(x: 0, y: 70, width: 92, height: 17), align: .center)
     var count = 0 { didSet { label.stringValue = count == 0 ? "AirDrop" : tr("\(count)개 보내기", "Send \(count)") } }
-    private let icon = makeIcon("dot.radiowaves.up.forward", 24, .white, frame: NSRect(x: 0, y: 24, width: 92, height: 32))
+    private let icon = makeIcon("dot.radiowaves.up.forward", 19, .white, frame: NSRect(x: 24, y: 17, width: 44, height: 44))
     var isTargeted = false {
         didSet {
             guard isTargeted != oldValue else { return }
@@ -405,9 +409,14 @@ final class AirDropTile: Clickable {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard isTargeted else { return super.draw(dirtyRect) }
-        NSColor.systemBlue.setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+        if isTargeted {
+            NSColor.systemBlue.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+        } else {
+            super.draw(dirtyRect)
+        }
+        (isTargeted ? Style.white(0.25) : NSColor.systemBlue).setFill()
+        NSBezierPath(ovalIn: NSRect(x: 24, y: 17, width: 44, height: 44)).fill()
     }
 }
 
@@ -645,26 +654,54 @@ final class SwatchView: FlippedView {
 }
 
 // 복사했던 글 하나. 누르면 다시 쓸 수 있다.
+// 사진 앱에서 여러 장을 고를 때 같은 동그란 표시
+final class PickMark: Clickable {
+    private let check = makeIcon("checkmark", 10.5, .white, frame: NSRect(x: 0, y: 0, width: 22, height: 22))
+    var isPicked = false {
+        didSet {
+            guard isPicked != oldValue else { return }
+            check.isHidden = !isPicked
+            if isPicked { Animate.pop(check, from: 0.5) }
+            needsDisplay = true
+        }
+    }
+
+    init(x: CGFloat, y: CGFloat, action: @escaping () -> Void) {
+        super.init(frame: NSRect(x: x, y: y, width: 22, height: 22))
+        onClick = action
+        toolTip = tr("여러 개 고르기", "Select several")
+        check.isHidden = true
+        addSubview(check)
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let circle = NSBezierPath(ovalIn: bounds.insetBy(dx: 1.5, dy: 1.5))
+        (isPicked ? Style.accent : NSColor.black.withAlphaComponent(0.28)).setFill()
+        circle.fill()
+        circle.lineWidth = 1.5
+        Style.white(isPicked ? 1 : 0.8).setStroke()
+        circle.stroke()
+    }
+}
+
 final class ClipCard: Clickable {
-    private var mark: PillButton!
+    private var mark: PickMark!
     var isChoosing = false { didSet { showMark() } }        // 하나라도 골랐으면 카드 전체가 고르기 버튼이 된다
     var isChosen = false {
         didSet {
             guard isChosen != oldValue else { return }
-            mark.setSymbol(isChosen ? "checkmark" : "plus")
-            mark.isOn = isChosen
+            mark.isPicked = isChosen
+            isOn = isChosen
+            setAccessibilitySelected(isChosen)
             showMark()
-            needsDisplay = true
         }
     }
 
     private func showMark() { mark.isHidden = !(isHovered || isChoosing) }
     override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); showMark() }
     override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); showMark() }
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        if isChosen { drawRing(self) }
-    }
 
     init(clip: ClipStore.Clip, choose: @escaping () -> Void, action: @escaping () -> Void) {
         super.init(frame: NSRect(x: 0, y: 0, width: 152, height: 130))
@@ -684,8 +721,7 @@ final class ClipCard: Clickable {
         text.frame = NSRect(x: 13, y: 13, width: 126, height: 104)
         addSubview(text)
         dress(ClipKind(clip.text), text)
-        mark = PillButton(frame: NSRect(x: 122, y: 6, width: 24, height: 24), symbol: "plus", size: 11, fillAlpha: 0.3, help: tr("여러 개 고르기", "Select several"), action: choose)
-        mark.onColor = Style.accent
+        mark = PickMark(x: 122, y: 8, action: choose)
         mark.isHidden = true
         addSubview(mark)
     }
