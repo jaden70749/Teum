@@ -1,0 +1,18 @@
+name: Screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [shots]
+jobs:
+  shoot:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build.sh --demo
+      - run: scripts/shoot.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: build/shots

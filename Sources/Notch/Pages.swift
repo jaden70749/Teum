@@ -1,0 +1,582 @@
+import AppKit
+import QuickLookThumbnailing
+
+// MARK: - 타이머 화면
+
+final class RingView: FlippedView {
+    var progress: CGFloat = 1 { didSet { if progress != oldValue { needsDisplay = true } } }
+    var color: NSColor? { didSet { needsDisplay = true } }      // 없으면 강조 색
+    var thickness: CGFloat = 9
+
+    override func draw(_ dirtyRect: NSRect) {
+        let center = NSPoint(x: bounds.midX, y: bounds.midY)
+        let radius = min(bounds.width, bounds.height) / 2 - thickness / 2 - 1
+        let track = NSBezierPath()
+        track.appendArc(withCenter: center, radius: radius, startAngle: 0, endAngle: 360)
+        track.lineWidth = thickness
+        Style.white(0.12).setStroke()
+        track.stroke()
+        guard progress > 0.001 else { return }
+        let arc = NSBezierPath()
+        // 뒤집힌 좌표에서는 각도가 커지는 쪽이 시계 방향이다
+        arc.appendArc(withCenter: center, radius: radius, startAngle: -90, endAngle: -90 + 360 * min(progress, 0.9999))
+        arc.lineWidth = thickness
+        arc.lineCapStyle = .round
+        (color ?? Style.accent).setStroke()
+        arc.stroke()
+    }
+}
+
+// 원 안에 분과 초를 보여 준다. 분이나 초를 눌러 고르고, 위에서 두 손가락으로 쓸어서도 바꿀 수 있다.
+final class TimeDial: FlippedView {
+    private let timer: TimerModel
+    private let ring = RingView(frame: .zero)
+    private let digits = DigitsView(frame: .zero)
+    private var scrolled: CGFloat = 0
+    var onChange: (() -> Void)?
+
+    init(timer: TimerModel, thickness: CGFloat) {
+        self.timer = timer
+        super.init(frame: .zero)
+        ring.thickness = thickness
+        let views: [NSView] = [ring, digits]
+        views.forEach { addSubview($0) }
+        toolTip = tr("분이나 초를 누른 다음 −, +로 바꾸세요", "Click minutes or seconds, then use − and +")
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    func setFont(_ size: CGFloat) {
+        digits.font = Style.font(size, .semibold)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        ring.frame = bounds
+        digits.frame = bounds
+    }
+
+    func refresh() {
+        ring.progress = timer.progress
+        ring.color = timer.phase == .rest ? .systemGreen : nil      // 쉬는 시간은 초록색
+        digits.show(minute: timer.minuteText, second: timer.secondText,
+                    // 시간이 가는 동안에는 고른 표시를 숨겨서 깔끔하게 둔다
+                    chosen: timer.isRunning ? nil : timer.unit)
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    override func mouseDown(with event: NSEvent) {
+        let x = convert(event.locationInWindow, from: nil).x
+        timer.unit = x < digits.colonX ? .minute : .second
+        refresh()
+        onChange?()
+    }
+    override func mouseUp(with event: NSEvent) {}
+
+    // 손가락을 위로 쓸면 늘고, 아래로 쓸면 준다
+    override func scrollWheel(with event: NSEvent) {
+        if event.phase.contains(.began) { scrolled = 0 }
+        scrolled += event.scrollingDeltaY * (event.isDirectionInvertedFromDevice ? -1 : 1)
+        let steps = Int(scrolled / 12)
+        guard steps != 0 else { return }
+        scrolled -= CGFloat(steps) * 12
+        timer.adjust(steps)
+        if Prefs[.haptics] { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        refresh()
+        onChange?()
+    }
+}
+
+// 분:초를 직접 그린다. 글자 크기를 재서 그리므로 잘리지 않는다.
+final class DigitsView: FlippedView {
+    var font = Style.font(16, .semibold) { didSet { needsDisplay = true } }
+    private var minute = ""
+    private var second = ""
+    private var chosen: TimerModel.Unit?
+
+    func show(minute: String, second: String, chosen: TimerModel.Unit?) {
+        guard minute != self.minute || second != self.second || chosen != self.chosen else { return }
+        self.minute = minute
+        self.second = second
+        self.chosen = chosen
+        needsDisplay = true
+    }
+
+    private var gap: CGFloat { font.pointSize * 0.17 }      // 숫자와 콜론 사이
+
+    private func piece(_ text: String, _ color: NSColor = .white) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+    }
+
+    // 분, 콜론, 초가 놓일 자리. 셋을 합친 것이 가운데에 오게 한다.
+    private func places() -> [NSRect] {
+        let sizes = [piece(minute), piece(":"), piece(second)].map { $0.size() }
+        var x = bounds.midX - (sizes.reduce(0) { $0 + $1.width } + gap * 2) / 2
+        return sizes.map { size in
+            defer { x += size.width + gap }
+            return NSRect(x: x, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
+        }
+    }
+
+    var colonX: CGFloat { places()[1].midX }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let places = self.places()
+        if let chosen = chosen {
+            Style.white(0.18).setFill()
+            let box = places[chosen == .minute ? 0 : 2].insetBy(dx: -gap * 0.8, dy: 0)
+            NSBezierPath(roundedRect: box, xRadius: 5, yRadius: 5).fill()
+        }
+        piece(minute).draw(at: places[0].origin)
+        piece(":", Style.white(0.6)).draw(at: places[1].origin)
+        piece(second).draw(at: places[2].origin)
+    }
+}
+
+final class TimerPage: FlippedView {
+    private let timer: TimerModel
+    private let dial: TimeDial
+    private let hint = makeLabel("", 12, .medium, Style.white(0.55), frame: NSRect(x: 236, y: 11, width: 236, height: 17))
+    private var pomodoroButton: PillButton!
+    private var presets: [(minutes: Int, button: PillButton)] = []
+    private var playButton: PillButton!
+    var onChange: (() -> Void)?
+
+    // 노치가 넓어져도 내용은 가운데에 모아 둔다
+    private let box = FlippedView(frame: NSRect(x: 0, y: 0, width: 584, height: 150))
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        box.setFrameOrigin(NSPoint(x: (bounds.width - 584) / 2, y: 0))
+    }
+
+    init(frame: NSRect, timer: TimerModel) {
+        self.timer = timer
+        dial = TimeDial(timer: timer, thickness: 9)
+        super.init(frame: frame)
+        addSubview(box)
+        dial.frame = NSRect(x: 40, y: 3, width: 144, height: 144)
+        dial.setFont(30)
+        dial.onChange = { [weak self] in self?.onChange?() }
+        box.addSubview(dial)
+        box.addSubview(hint)
+        pomodoroButton = PillButton(frame: NSRect(x: 478, y: 4, width: 82, height: 27), title: tr("뽀모도로", "Pomodoro"), size: 12,
+                                    help: tr("집중과 휴식을 자동으로 번갈아 하기", "Switch between focus and breaks automatically")) { [weak self] in
+            guard let timer = self?.timer else { return }
+            timer.setPomodoro(!timer.isPomodoro, focusMinutes: Int(Prefs[.timerMinutes].rounded()))
+            self?.onChange?()
+        }
+        box.addSubview(pomodoroButton)
+        for (index, minutes) in [1, 5, 10, 25, 50].enumerated() {
+            let button = PillButton(frame: NSRect(x: 234 + CGFloat(index) * 66, y: 38, width: 60, height: 32),
+                                    title: tr("\(minutes)분", "\(minutes) min"), help: tr("\(minutes)분 타이머", "\(minutes) min timer")) { [weak self] in
+                self?.timer.set(minutes: minutes)
+                self?.onChange?()
+            }
+            presets.append((minutes, button))
+            box.addSubview(button)
+        }
+        playButton = PillButton(frame: NSRect(x: 234, y: 88, width: 126, height: 46), symbol: "play.fill", size: 18,
+                                help: tr("시작 또는 일시 정지", "Start or pause")) { [weak self] in
+            self?.timer.toggle()
+            self?.onChange?()
+        }
+        playButton.onColor = Style.accent
+        playButton.isOn = true
+        box.addSubview(playButton)
+        box.addSubview(PillButton(frame: NSRect(x: 370, y: 88, width: 46, height: 46), symbol: "arrow.counterclockwise",
+                              size: 16, help: tr("처음으로", "Reset")) { [weak self] in
+            self?.timer.reset()
+            self?.onChange?()
+        })
+        for (index, step) in [-1, 1].enumerated() {
+            let button = PillButton(frame: NSRect(x: 430 + CGFloat(index) * 54, y: 88, width: 46, height: 46),
+                                    symbol: step < 0 ? "minus" : "plus", size: 16,
+                                    help: step < 0 ? tr("줄이기 (꾹 누르면 빨라져요)", "Decrease (hold to speed up)") : tr("늘리기 (꾹 누르면 빨라져요)", "Increase (hold to speed up)")) { [weak self] in
+                self?.timer.adjust(step)
+                self?.onChange?()
+            }
+            button.repeats = true
+            box.addSubview(button)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    func update() {
+        dial.refresh()
+        pomodoroButton.isOn = timer.isPomodoro
+        pomodoroButton.onColor = timer.phase == .rest ? .systemGreen : Style.accent
+        hint.stringValue = !timer.isPomodoro ? tr("분이나 초를 누르고 −, +로 맞추세요", "Click min or sec, then use − and +")
+            : (timer.phase == .rest ? tr("쉬는 시간", "Break") : tr("집중 시간", "Focus")) + tr(" · 오늘 \(timer.roundsToday)번 했어요", " · \(timer.roundsToday) done today")
+        playButton.onColor = Style.accent
+        playButton.needsDisplay = true
+        playButton.setSymbol(timer.isRunning ? "pause.fill" : "play.fill")
+        for preset in presets { preset.button.isOn = !timer.isPomodoro && Double(preset.minutes * 60) == timer.duration }
+    }
+}
+
+// MARK: - 파일 보관함
+
+final class ShelfItemView: Clickable, NSDraggingSource {
+    let url: URL
+    private let onRemove: () -> Void
+    private let picture: NSImageView
+    private let removeButton: PillButton
+    private var isDragging = false
+
+    init(url: URL, onRemove: @escaping () -> Void) {
+        self.url = url
+        self.onRemove = onRemove
+        picture = NSImageView(frame: NSRect(x: 14, y: 12, width: 64, height: 64))
+        removeButton = PillButton(frame: NSRect(x: 70, y: 4, width: 18, height: 18), symbol: "xmark", size: 8,
+                                  fillAlpha: 0.3, help: tr("보관함에서 빼기", "Remove from shelf"), action: onRemove)
+        super.init(frame: NSRect(x: 0, y: 0, width: 92, height: 112))
+        radius = 14
+        fillAlpha = 0.07
+        toolTip = url.lastPathComponent
+        picture.imageScaling = .scaleProportionallyUpOrDown
+        picture.image = NSWorkspace.shared.icon(forFile: url.path)
+        addSubview(picture)
+        addSubview(makeLabel(url.lastPathComponent, 10.5, .medium, Style.white(0.85),
+                             frame: NSRect(x: 6, y: 84, width: 80, height: 16), align: .center))
+        addSubview(removeButton)
+        loadThumbnail()
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    private func loadThumbnail() {
+        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 64, height: 64), scale: 2,
+                                                   representationTypes: .thumbnail)
+        QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { [weak self] result, _ in
+            guard let image = result?.nsImage else { return }
+            DispatchQueue.main.async { self?.picture.image = image }
+        }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        if removeButton.frame.contains(local) { return removeButton }
+        return super.hitTest(point)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        isDragging = false
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        if event.clickCount == 2 { NSWorkspace.shared.open(url) }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard !isDragging else { return }
+        isDragging = true
+        let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+        item.setDraggingFrame(picture.frame, contents: picture.image)
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+
+    // 원본은 그대로 두고 복사만 한다
+    func draggingSession(_ session: NSDraggingSession,
+                         sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        isDragging = false
+        cancelPress()
+        if operation != [] && Prefs[.removeAfterDrag] { onRemove() }
+    }
+}
+
+// 담아 둔 파일 목록. 모든 화면의 노치가 함께 쓴다.
+@MainActor
+final class ShelfStore {
+    private(set) var files: [URL] = [] { didSet { onChange?() } }
+    var onChange: (() -> Void)?
+
+    func add(_ urls: [URL]) { files += urls.filter { !files.contains($0) } }
+    func remove(_ url: URL) { files.removeAll { $0 == url } }
+    func clear() { files = [] }
+}
+
+final class ShelfPage: FlippedView {
+    private let store: ShelfStore
+    private var shown: [URL]?
+    private var items: [(url: URL, view: ShelfItemView)] = []
+    private var files: [URL] { store.files }
+    var isTargeted = false { didSet { needsDisplay = true } }
+
+    private let scroll = NSScrollView(frame: NSRect(x: 8, y: 10, width: 492, height: 130))
+    private let strip = FlippedView(frame: NSRect(x: 0, y: 0, width: 492, height: 130))
+    private let emptyIcon = makeIcon("tray.and.arrow.down.fill", 26, Style.white(0.45),
+                                     frame: NSRect(x: 204, y: 36, width: 100, height: 40))
+    private let emptyText = makeLabel(tr("파일을 여기로 끌어다 놓으세요", "Drop files here"), 13, .medium, Style.white(0.55),
+                                      frame: NSRect(x: 104, y: 84, width: 300, height: 20), align: .center)
+
+    init(frame: NSRect, store: ShelfStore) {
+        self.store = store
+        super.init(frame: frame)
+        scroll.drawsBackground = false
+        scroll.hasHorizontalScroller = false
+        scroll.hasVerticalScroller = false
+        scroll.documentView = strip
+        let views: [NSView] = [emptyIcon, emptyText, scroll]
+        views.forEach { addSubview($0) }
+        sideButtons = [
+            PillButton(frame: NSRect(x: 0, y: 0, width: 60, height: 60), symbol: "dot.radiowaves.up.forward",
+                       size: 20, help: tr("AirDrop으로 보내기", "Send with AirDrop")) { [weak self] in self?.airDrop() },
+            PillButton(frame: NSRect(x: 0, y: 0, width: 60, height: 60), symbol: "trash.fill",
+                       size: 17, help: tr("보관함 비우기 (원본은 그대로예요)", "Empty the shelf (originals stay)")) { [weak self] in
+                self?.store.clear()
+            },
+        ]
+        sideButtons.forEach { addSubview($0) }
+        arrange()
+        update()
+    }
+
+    private var sideButtons: [PillButton] = []
+    private var trayWidth: CGFloat { bounds.width - 76 }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        arrange()
+    }
+
+    private func arrange() {
+        for (index, button) in sideButtons.enumerated() {
+            button.setFrameOrigin(NSPoint(x: bounds.width - 60, y: 10 + CGFloat(index) * 70))
+        }
+        scroll.frame = NSRect(x: 8, y: 10, width: trayWidth - 16, height: 130)
+        strip.setFrameSize(NSSize(width: max(trayWidth - 16, CGFloat(files.count) * 100), height: 130))
+        emptyIcon.frame = NSRect(x: trayWidth / 2 - 50, y: 36, width: 100, height: 40)
+        emptyText.frame = NSRect(x: trayWidth / 2 - 150, y: 84, width: 300, height: 20)
+        needsDisplay = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    // 다른 화면에서 파일을 넣거나 빼도 똑같이 보여 준다
+    func update() {
+        if shown != files { rebuild() }
+    }
+
+    private func rebuild() {
+        shown = files
+        // 빠진 파일은 작아지며 사라지고, 남은 파일은 그 자리로 미끄러지고, 새 파일은 톡 나타난다
+        if !files.isEmpty { scroll.isHidden = false }
+        let gone = items.filter { !files.contains($0.url) }
+        items = files.enumerated().map { index, url in
+            let place = NSPoint(x: CGFloat(index) * 100, y: 9)
+            if let same = items.first(where: { $0.url == url }) {
+                if same.view.frame.origin != place {
+                    Animate.move(same.view, to: NSRect(origin: place, size: same.view.frame.size))
+                }
+                return same
+            }
+            let view = ShelfItemView(url: url) { [weak self] in self?.store.remove(url) }
+            view.setFrameOrigin(place)
+            strip.addSubview(view)
+            Animate.appear(view, delay: 0, scale: 0.7)
+            return (url, view)
+        }
+        for item in gone {
+            Animate.leave(item.view, scale: 0.7) { [weak self] in
+                item.view.removeFromSuperview()
+                if let self = self { self.scroll.isHidden = self.files.isEmpty }
+            }
+        }
+        if gone.isEmpty { scroll.isHidden = files.isEmpty }
+        arrange()
+        Animate.show(emptyIcon, files.isEmpty)
+        Animate.show(emptyText, files.isEmpty)
+        needsDisplay = true
+    }
+
+    private func airDrop() {
+        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop),
+              service.canPerform(withItems: files) else {
+            NSSound.beep()
+            return
+        }
+        service.perform(withItems: files)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let area = NSRect(x: 1, y: 1, width: trayWidth - 2, height: 148)
+        let box = NSBezierPath(roundedRect: area, xRadius: 18, yRadius: 18)
+        Style.white(isTargeted ? 0.14 : 0.05).setFill()
+        box.fill()
+        if files.isEmpty || isTargeted {
+            box.lineWidth = 1.5
+            box.setLineDash([6, 5], count: 2, phase: 0)
+            (isTargeted ? NSColor.systemTeal : Style.white(0.22)).setStroke()
+            box.stroke()
+        }
+    }
+}
+
+// MARK: - 메모
+
+final class MemoPage: FlippedView, NSTextViewDelegate {
+    private let textView: NSTextView
+    private let placeholder = makeLabel(tr("떠오르는 걸 적어 두세요. 자동으로 저장돼요.", "Write anything down. It saves automatically."), 14, .regular, Style.white(0.35),
+                                        frame: NSRect(x: 19, y: 13, width: 480, height: 20))
+
+    override init(frame: NSRect) {
+        let area = NSRect(x: 8, y: 6, width: frame.width - 16, height: frame.height - 12)
+        let scroll = NSScrollView(frame: area)
+        textView = NSTextView(frame: NSRect(origin: .zero, size: area.size))
+        super.init(frame: frame)
+
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.documentView = textView
+        scroll.autoresizingMask = [.width, .height]
+        textView.autoresizingMask = [.width]
+        textView.isVerticallyResizable = true
+        textView.minSize = NSSize(width: 0, height: area.height)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.drawsBackground = false
+        textView.isRichText = false
+        textView.allowsUndo = true
+        textView.font = Style.font(14)
+        textView.textColor = .white
+        textView.insertionPointColor = Style.accent
+        textView.textContainerInset = NSSize(width: 6, height: 7)
+        textView.string = Prefs.store.string(forKey: "memo") ?? ""
+        textView.delegate = self
+        addSubview(placeholder)
+        addSubview(scroll)
+        placeholder.isHidden = !textView.string.isEmpty
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    // 다른 화면의 노치에서 고친 내용을 가져온다
+    func reload() {
+        let saved = Prefs.store.string(forKey: "memo") ?? ""
+        guard saved != textView.string else { return }
+        textView.string = saved
+        placeholder.isHidden = !saved.isEmpty
+    }
+
+    func applyFont() { textView.font = Style.font(Prefs[.memoSize]) }
+
+    func focus() { window?.makeFirstResponder(textView) }
+
+    func textDidChange(_ notification: Notification) {
+        placeholder.isHidden = !textView.string.isEmpty
+        Prefs.store.set(textView.string, forKey: "memo")
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Style.white(0.07).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 18, yRadius: 18).fill()
+    }
+}
+
+// MARK: - 클립보드 화면
+
+// 복사했던 글 하나. 누르면 다시 쓸 수 있다.
+final class ClipCard: Clickable {
+    init(clip: ClipStore.Clip, action: @escaping () -> Void) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 152, height: 130))
+        radius = 16
+        fillAlpha = 0.09
+        onClick = action
+        toolTip = String(clip.text.prefix(300))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(tr("다시 붙여넣기: ", "Paste again: ") + String(clip.text.prefix(60)))
+        let text = NSTextField(wrappingLabelWithString: String(clip.text.prefix(240)))
+        text.font = Style.font(12)
+        text.textColor = Style.white(0.9)
+        text.isSelectable = false
+        text.maximumNumberOfLines = 6
+        text.cell?.truncatesLastVisibleLine = true
+        text.frame = NSRect(x: 13, y: 13, width: 126, height: 104)
+        addSubview(text)
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+}
+
+final class ClipPage: FlippedView {
+    private let store: ClipStore
+    private let onUse: (ClipStore.Clip) -> Void
+    private let scroll = NSScrollView(frame: .zero)
+    private let strip = FlippedView(frame: .zero)
+    private let emptyIcon = makeIcon("doc.on.clipboard", 24, Style.white(0.4), frame: .zero)
+    private let emptyText = makeLabel(tr("⌘C로 복사한 글이 여기에 모여요", "Text you copy with ⌘C collects here"), 13, .medium, Style.white(0.55), frame: .zero, align: .center)
+    private var clearButton: PillButton!
+    private var shown: [ClipStore.Clip] = []
+    private var cards: [(clip: ClipStore.Clip, view: ClipCard)] = []
+
+    init(frame: NSRect, store: ClipStore, onUse: @escaping (ClipStore.Clip) -> Void) {
+        self.store = store
+        self.onUse = onUse
+        super.init(frame: frame)
+        scroll.drawsBackground = false
+        scroll.hasHorizontalScroller = false
+        scroll.hasVerticalScroller = false
+        scroll.documentView = strip
+        clearButton = PillButton(frame: NSRect(x: 0, y: 0, width: 44, height: 44), symbol: "trash.fill", size: 15,
+                                 help: tr("기록 모두 지우기", "Clear history")) { store.clear() }
+        let views: [NSView] = [emptyIcon, emptyText, scroll, clearButton]
+        views.forEach { addSubview($0) }
+        arrange()
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        if clearButton != nil { arrange() }
+    }
+
+    private func arrange() {
+        let width = bounds.width - 60
+        scroll.frame = NSRect(x: 0, y: 10, width: width, height: 130)
+        strip.setFrameSize(NSSize(width: max(width, CGFloat(shown.count) * 162 - 10), height: 130))
+        clearButton.setFrameOrigin(NSPoint(x: bounds.width - 44, y: 53))
+        emptyIcon.frame = NSRect(x: bounds.midX - 50, y: 40, width: 100, height: 36)
+        emptyText.frame = NSRect(x: bounds.midX - 180, y: 86, width: 360, height: 20)
+    }
+
+    func update() {
+        guard shown != store.clips else { return }
+        shown = store.clips
+        if !shown.isEmpty { scroll.isHidden = false }
+        let gone = cards.filter { !shown.contains($0.clip) }
+        cards = shown.enumerated().map { index, clip in
+            let place = NSPoint(x: CGFloat(index) * 162, y: 0)
+            if let same = cards.first(where: { $0.clip == clip }) {
+                if same.view.frame.origin != place {
+                    Animate.move(same.view, to: NSRect(origin: place, size: same.view.frame.size))
+                }
+                return same
+            }
+            let view = ClipCard(clip: clip) { [weak self] in self?.onUse(clip) }
+            view.setFrameOrigin(place)
+            strip.addSubview(view)
+            Animate.appear(view, delay: 0, scale: 0.8)
+            return (clip, view)
+        }
+        for card in gone {
+            Animate.leave(card.view, scale: 0.8) { [weak self] in
+                card.view.removeFromSuperview()
+                if let self = self { self.scroll.isHidden = self.shown.isEmpty }
+            }
+        }
+        if gone.isEmpty { scroll.isHidden = shown.isEmpty }
+        Animate.show(emptyIcon, shown.isEmpty)
+        Animate.show(emptyText, shown.isEmpty)
+        Animate.show(clearButton, !shown.isEmpty)
+        arrange()
+    }
+}

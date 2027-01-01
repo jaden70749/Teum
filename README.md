@@ -1,0 +1,113 @@
+<div align="center">
+
+<img src="docs/icon.png" width="112" alt="Teum icon">
+
+# Teum
+
+**Widgets for the gap in your Mac.**
+
+Your MacBook's notch is empty space. Click it, and it isn't.<br>
+*Teum* (틈, "toom") is Korean for a small gap.
+
+[한국어](README.ko.md) · [Download](https://github.com/jaden70749/Teum/releases/latest) · [Report a bug](https://github.com/jaden70749/Teum/issues)
+
+![macOS 12+](https://img.shields.io/badge/macOS-12%2B-1c1c24) ![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-1c1c24) ![Swift, AppKit](https://img.shields.io/badge/Swift-AppKit-ff6b7d) [![Build](https://github.com/jaden70749/Teum/actions/workflows/build.yml/badge.svg)](https://github.com/jaden70749/Teum/actions/workflows/build.yml)
+
+<img src="docs/hero.png" width="860" alt="Teum open in the notch with music and a calendar">
+
+</div>
+
+## Install
+
+Paste this into Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jaden70749/Teum/main/install.sh | bash
+```
+
+That's it. It downloads the latest release, checks it, puts Teum in Applications and opens it. Run the same line again to update. It never asks for your password, and you can [read the script](install.sh) first.
+
+<details>
+<summary>Prefer to download it yourself?</summary>
+
+1. Get **Teum.zip** from the [latest release](https://github.com/jaden70749/Teum/releases/latest), unzip it and move Teum to Applications.
+2. Open it once. macOS will say it can't check the app, because Teum isn't notarized by Apple yet.
+3. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
+
+</details>
+
+## In the notch
+
+<div align="center"><img src="docs/notch.gif" width="760" alt="The notch opening"></div>
+
+| | |
+|---|---|
+| **Home** | Pick up to four widgets: music, calendar, timer, next event, mirror, clipboard, Keep Awake |
+| **Timer** | Countdown and Pomodoro, with the time left shown beside the closed notch |
+| **Shelf** | Drop files on the notch, drag them out later. New screenshots land here |
+| **Mirror** | A quick look at yourself before a call |
+| **Notes & clipboard** | A scratchpad and your last few copies |
+| **Brightness & volume** | Shown in the notch, and optionally instead of the Mac's own display |
+
+No notch? Teum draws a small one at the top of the screen.
+
+## Permissions
+
+Everything is optional. Teum works without them, just with less.
+
+| Permission | What it's for |
+|---|---|
+| **Accessibility** | Replacing the Mac's brightness and volume display, and pasting straight from the clipboard page |
+| **Calendars** | Showing your next event |
+| **Camera** | The mirror. Nothing is saved or sent |
+| **Automation (Spotify)** | Controlling Spotify when macOS won't |
+
+macOS forgets the Accessibility permission when Teum updates, so you may need to turn it on again.
+
+## Privacy
+
+No account, no analytics. Teum goes online for two things, and you can switch both off in Settings:
+
+- **Album art:** sends the song title and artist to Apple's music search when a player doesn't provide a cover.
+- **Updates:** asks GitHub for the latest version. Nothing installs until you click Update.
+
+Clipboard history stays in memory and disappears when you quit.
+
+## Good to know
+
+- This is an early release. If something looks off, please [open an issue](https://github.com/jaden70749/Teum/issues) with a screenshot and your macOS version.
+- macOS has no public way to read what's playing or to keep a window fixed by the notch, so Teum uses private system features for those. A macOS update could break them.
+
+## Uninstall
+
+Quit Teum from its settings, then run:
+
+```bash
+rm -rf /Applications/Teum.app ~/Applications/Teum.app
+defaults delete io.github.jaden70749.teum
+```
+
+## Build it yourself
+
+With Xcode or its command line tools installed:
+
+```bash
+git clone https://github.com/jaden70749/Teum.git
+cd Teum
+scripts/build.sh
+open build/Teum.app
+```
+
+<details>
+<summary>Where things are</summary>
+
+| Folder | What's inside |
+|---|---|
+| `Sources/Core` | Settings, music, timer, updates, shared views |
+| `Sources/Notch` | The notch and its pages |
+| `Sources/Settings` | The settings window |
+| `scripts` | Building the app and taking the pictures above |
+
+Plain AppKit, no dependencies.
+
+</details>
