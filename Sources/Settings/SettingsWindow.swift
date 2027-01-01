@@ -46,6 +46,7 @@ final class SettingsWindowController: NSWindowController {
     private var updateButton: NSButton!
     private let displayList = FlippedView()         // 연결된 화면 목록
     private weak var displayPage: FlippedView?
+    var onRestart: (() -> Void)?
     private var refreshAccess: () -> Void = {}
     private var waves: [WaveView] = []              // 음악 화면에서 움직이는 막대 견본
     private var refreshers: [() -> Void] = []       // 저장된 값을 화면에 다시 보여 주는 일들
@@ -485,9 +486,16 @@ final class SettingsWindowController: NSWindowController {
 
     private func levelsPage() -> [Block] {
         var hide = [toggle(.replaceHUD, tr("맥 기본 표시 숨기기", "Hide the Mac's own display"), tr("손쉬운 사용 권한 필요", "Needs Accessibility access."))]
-        let access = button(tr("설정 열기", "Open Settings")) {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                NSWorkspace.shared.open(url)
+        let access = button(tr("설정 열기", "Open Settings")) { [weak self] in
+            MediaKeys.askFreshCopy { isAllowed in
+                // 이미 허용했는데 켜져 있는 Teum만 모르고 있을 때
+                if isAllowed { self?.onRestart?(); return }
+                // 목록에는 켜져 있어도 예전 버전에 준 것이라 통하지 않을 수 있다. Teum의 기록만 지우고 새로 올린다.
+                Installer.forgetAccess()
+                _ = MediaKeys.askPermission(prompt: true)
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                    NSWorkspace.shared.open(url)
+                }
             }
         }
         refreshAccess = { [weak access] in

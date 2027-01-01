@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wasFixed = Prefs[.stayFixed]
         applyPrefs()
         askForMediaKeys()
+        Restart.resume(shelf: shelfStore) { [weak self] in self?.settings.show(section: .levels) }
 
         let ticker = Timer(timeInterval: 0.25, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         RunLoop.main.add(ticker, forMode: .common)
@@ -96,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onLevelPreview = { [weak self] in self?.showVolume(SystemVolume.read() ?? 0.7, muted: false) }
         settings.onMotionPreview = { [weak self] in self?.current?.previewMotion() }
         settings.onWelcome = { [weak self] in self?.showWelcome() }
+        settings.onRestart = { [weak self] in self?.restart(showsLevels: true) }
         settings.onLanguage = { [weak self] in self?.changeLanguage() }
     }
 
@@ -275,8 +277,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: 밝기, 음량, 충전 표시
 
     private func connectLevels() {
-        levels.onVolume = { [weak self] value, muted in if self?.canShowLevels == true { self?.showVolume(value, muted: muted) } }
-        levels.onBrightness = { [weak self] value in if self?.canShowLevels == true { self?.showBrightness(value) } }
+        levels.onVolume = { [weak self] value, muted in if Prefs[.hud] { self?.showVolume(value, muted: muted) } }
+        levels.onBrightness = { [weak self] value in if Prefs[.hud] { self?.showBrightness(value) } }
         levels.onEarphones = { [weak self] name in self?.welcomeEarphones(name) }
         mediaKeys.onKey = { [weak self] key, isFine in self?.handle(key, isFine: isFine) ?? false }
     }
@@ -294,11 +296,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
         }
-    }
-
-    // 맥의 표시를 대신하기로 했는데 지금 키를 가로채지 못하고 있으면 맥이 표시한다. 둘이 같이 뜨지 않게 한다.
-    private var canShowLevels: Bool {
-        Prefs[.hud] && (!Prefs[.replaceHUD] || (mediaKeys.isRunning && Date().timeIntervalSince(mediaKeys.passedAt) > 1))
     }
 
     private static func earphoneSymbol(_ name: String) -> String {
@@ -353,9 +350,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let wanted = Prefs[.hud] && Prefs[.replaceHUD]
         guard wanted else { return mediaKeys.stop() }
         let isAllowed = MediaKeys.askPermission(prompt: prompt && !mediaKeys.isRunning)
-        if !isAllowed { return mediaKeys.stop() }       // 쓰는 도중에 권한이 꺼졌을 때도 여기로 온다
-        mediaKeys.keepAlive()
-        mediaKeys.start()
+        if isAllowed {
+            mediaKeys.keepAlive()
+            mediaKeys.start()
+        } else {
+            mediaKeys.stop()        // 쓰는 도중에 권한이 꺼졌을 때도 여기로 온다
+        }
+        if !mediaKeys.isRunning { restartIfThatHelps(soon: isAllowed) }
+    }
+
+    private func restart(showsLevels: Bool) { Restart.now(shelf: shelfStore.files, showsLevels: showsLevels) }
+
+    private var askedAt = Date.distantPast
+
+    // 다시 켜야 권한이 통하는 상태면 저절로 다시 켠다. 타이머나 펼친 노치를 끊지는 않는다.
+    private func restartIfThatHelps(soon: Bool) {
+        let gap: Double = soon || settings.window?.isVisible == true ? 3 : 20
+        guard !timer.isActive, !isGuiding, !isDraggingFile, !notches.contains(where: { $0.isOpen }),
+              Date().timeIntervalSince(askedAt) > gap, Restart.isAllowed else { return }
+        askedAt = Date()
+        MediaKeys.askFreshCopy { [weak self] isAllowed in
+            guard let self = self, isAllowed, !self.mediaKeys.isRunning, Prefs[.hud], Prefs[.replaceHUD] else { return }
+            self.restart(showsLevels: self.settings.window?.isVisible == true)
+        }
     }
 
     private var hasAsked = false

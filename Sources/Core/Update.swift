@@ -17,6 +17,9 @@ enum Installer {
         }
     }
 
+    // 손쉬운 사용 목록에서 Teum의 기록만 지운다
+    nonisolated static func forgetAccess() { _ = Updater.run("/usr/bin/tccutil", ["reset", "Accessibility", AppInfo.bundleID]) }
+
     static var opensAtLogin: Bool {
         get {
             if #available(macOS 13.0, *) { return SMAppService.mainApp.status == .enabled }
@@ -123,11 +126,11 @@ final class Updater {
               run("/usr/bin/codesign", ["--verify", "--strict", new.path]),
               (try? files.replaceItemAt(current, withItemAt: new)) != nil else { return false }
         // 새로 만든 앱에는 예전 권한이 통하지 않으므로, Teum의 기록만 지워서 새로 물어보게 한다
-        _ = run("/usr/bin/tccutil", ["reset", "Accessibility", AppInfo.bundleID])
+        Installer.forgetAccess()
         return true
     }
 
-    nonisolated private static func run(_ path: String, _ arguments: [String]) -> Bool {
+    nonisolated fileprivate static func run(_ path: String, _ arguments: [String]) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments

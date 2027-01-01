@@ -1,12 +1,8 @@
-**New**
-
-- **AirDrop from the shelf.** Drop a file on the AirDrop tile to send it, or click the tile to send everything on the shelf.
-
 **Fixed**
 
-- Files dropped on the notch now land on the shelf. They used to slip through to whatever was behind it.
-- Changing a volume or brightness setting no longer brings the Mac's own display back next to Teum's.
-- The camera message and the timer sit in the exact center of the notch.
+- Volume and brightness now always show in the notch, with or without Accessibility access.
+- When you grant Accessibility access, Teum restarts itself if that's what it takes to hide the Mac's own display.
+- The access button in Settings repairs a permission left over from an older version.
 
 **Install or update**
 
@@ -20,12 +16,8 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-**새 기능**
-
-- **보관함에서 AirDrop.** AirDrop 칸에 파일을 놓으면 그 파일을, 칸을 누르면 보관함 전체를 전송
-
 **고친 것**
 
-- 노치에 놓은 파일이 뒤로 빠지던 문제
-- 음량·밝기 설정을 바꾸면 맥의 원래 표시가 같이 뜨던 문제
-- 카메라 안내와 타이머의 가운데 정렬
+- 손쉬운 사용 권한이 풀리면 노치의 음량·밝기 표시까지 사라지던 문제
+- 권한을 켜도 Teum이 알아채지 못하던 문제. 필요하면 스스로 다시 켜짐
+- 예전 버전에 준 권한이 남아 통하지 않을 때, 설정의 권한 버튼으로 해결

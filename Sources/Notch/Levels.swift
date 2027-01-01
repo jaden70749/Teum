@@ -184,6 +184,28 @@ final class MediaKeys {
 
     var isRunning: Bool { tap != nil }
 
+    // 켜져 있는 동안 권한을 받으면, 맥은 허용됐다고 하면서도 키는 주지 않는다. 앱을 다시 켜야만 통한다.
+    // 정말 다시 켜면 되는지는 Teum을 하나 더 잠깐 띄워 물어본다.
+    nonisolated static let question = "--can-listen"
+
+    static var canListen: Bool {
+        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .defaultTap, eventsOfInterest: CGEventMask(1 << 14),
+                                           callback: { _, _, event, _ in Unmanaged.passUnretained(event) }, userInfo: nil) else { return false }
+        CFMachPortInvalidate(port)
+        return true
+    }
+
+    static func askFreshCopy(_ answer: @escaping @MainActor (Bool) -> Void) {
+        let copy = Process()
+        copy.executableURL = Bundle.main.executableURL
+        copy.arguments = [question]
+        copy.terminationHandler = { @Sendable copy in
+            let isAllowed = copy.terminationStatus == 10
+            Task { @MainActor in answer(isAllowed) }
+        }
+        try? copy.run()
+    }
+
     func start() {
         guard tap == nil else { return }
         let callback: CGEventTapCallBack = { _, type, event, info in
@@ -235,9 +257,6 @@ final class MediaKeys {
         if !CGEvent.tapIsEnabled(tap: port) { stop() }
     }
 
-    // 처리하지 않고 맥에 넘긴 때. 그때는 맥이 표시하므로 노치에는 띄우지 않는다.
-    private(set) var passedAt = Date.distantPast
-
     private func wake() { if let port = tap { CGEvent.tapEnable(tap: port, enable: true) } }
 
     private var handled: Set<Int> = []
@@ -262,10 +281,7 @@ final class MediaKeys {
         if isDown { received += 1 }
         #endif
         if !isDown { return handled.remove(key.rawValue) != nil }
-        guard onKey?(key, isFine) == true else {
-            passedAt = Date()
-            return false
-        }
+        guard onKey?(key, isFine) == true else { return false }
         handled.insert(key.rawValue)
         return true
     }
