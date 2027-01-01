@@ -14,6 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
+        env:
+          # 남이 보낸 변경을 빌드할 때는 서명 키를 주지 않는다
+          SIGNING_KEY: ${{ github.event_name != 'pull_request' && secrets.SIGNING_KEY || '' }}
         run: scripts/build.sh
       - name: Launch
         run: |

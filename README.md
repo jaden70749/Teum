@@ -9,9 +9,9 @@
 Your MacBook's notch is empty space. Click it, and it isn't.<br>
 *Teum* (틈, "toom") is Korean for a small gap.
 
-[한국어](README.ko.md) · [Download](https://github.com/jaden70749/Teum/releases/latest) · [Report a bug](https://github.com/jaden70749/Teum/issues)
+[한국어](README.ko.md) · [Install](#install) · [Report a bug](https://github.com/jaden70749/Teum/issues)
 
-![macOS 12+](https://img.shields.io/badge/macOS-12%2B-1c1c24) ![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-1c1c24) ![Swift, AppKit](https://img.shields.io/badge/Swift-AppKit-ff6b7d) [![Build](https://github.com/jaden70749/Teum/actions/workflows/build.yml/badge.svg)](https://github.com/jaden70749/Teum/actions/workflows/build.yml)
+![macOS 12+](https://img.shields.io/badge/macOS-12%2B-1c1c24) ![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-1c1c24) ![Swift, AppKit](https://img.shields.io/badge/Swift-AppKit-ff6b7d) [![MIT license](https://img.shields.io/badge/license-MIT-1c1c24)](LICENSE) [![Build](https://github.com/jaden70749/Teum/actions/workflows/build.yml/badge.svg)](https://github.com/jaden70749/Teum/actions/workflows/build.yml)
 
 <img src="docs/hero.png" width="860" alt="Teum open in the notch with music and a calendar">
 
@@ -106,7 +106,7 @@ Everything is optional. Teum works without them, just with less.
 | **Camera** | The mirror. Nothing is saved or sent |
 | **Automation** | Starting and controlling songs in Spotify or Apple Music |
 
-macOS forgets the Accessibility permission when Teum updates, so you may need to turn it on again.
+Permissions stay on when Teum updates. Coming from 1.2.6 or earlier, turn Accessibility on once more.
 
 ## Privacy
 
@@ -156,3 +156,7 @@ open build/Teum.app
 Plain AppKit, no dependencies.
 
 </details>
+
+## License
+
+Teum is open source under the [MIT License](LICENSE). Use it, change it, share it.

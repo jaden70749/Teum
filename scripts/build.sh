@@ -60,8 +60,7 @@ cat > "$app/Contents/Resources/ko.lproj/InfoPlist.strings" <<'STRINGS'
 STRINGS
 plutil -lint "$app/Contents/Info.plist" "$app/Contents/Resources/ko.lproj/InfoPlist.strings"
 
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+scripts/sign.sh "$app"
 ditto -c -k --keepParent "$app" build/Teum.zip
 (cd build && shasum -a 256 Teum.zip > Teum.zip.sha256)
 echo "build/Teum.zip"

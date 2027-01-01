@@ -3,7 +3,7 @@ import AppKit
 // MARK: - 앱 정보
 
 enum AppInfo {
-    static let version = "1.2.6"            // 새 버전을 낼 때마다 올린다. 릴리스 이름과 같아야 한다.
+    static let version = "1.2.7"            // 새 버전을 낼 때마다 올린다. 릴리스 이름과 같아야 한다.
     static let bundleID = "io.github.jaden70749.teum"
     static let repository = "jaden70749/Teum"
 }

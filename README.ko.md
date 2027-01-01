@@ -8,7 +8,7 @@
 
 비어 있던 맥북 노치에 음악, 달력, 타이머를.
 
-[English](README.md) · [다운로드](https://github.com/jaden70749/Teum/releases/latest) · [버그 알려 주기](https://github.com/jaden70749/Teum/issues)
+[English](README.md) · [설치](#설치) · [버그 알려 주기](https://github.com/jaden70749/Teum/issues)
 
 <img src="docs/hero-ko.png" width="860" alt="노치에서 음악과 달력이 펼쳐진 모습">
 
@@ -103,7 +103,7 @@ curl -fsSL https://raw.githubusercontent.com/jaden70749/Teum/main/install.sh | b
 | **카메라** | 거울. 저장과 전송 없음 |
 | **자동화** | Spotify나 Apple Music의 노래 틀고 조절하기 |
 
-업데이트 후에는 손쉬운 사용 권한을 다시 켜야 할 수 있음.
+업데이트해도 권한 유지. 1.2.6 이하에서 올릴 때만 손쉬운 사용 권한을 한 번 더 켜기.
 
 ## 개인정보
 
@@ -138,3 +138,7 @@ cd Teum
 scripts/build.sh
 open build/Teum.app
 ```
+
+## 라이선스
+
+[MIT 라이선스](LICENSE) 오픈소스. 사용, 수정, 배포 자유.

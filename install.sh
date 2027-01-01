@@ -4,7 +4,7 @@
 # 최신 릴리스를 받아 확인한 뒤 응용 프로그램 폴더에 넣고 켠다. 관리자 암호는 묻지 않는다.
 set -euo pipefail
 
-base="https://github.com/jaden70749/Teum/releases/latest/download"
+base="${TEUM_FROM:-https://github.com/jaden70749/Teum/releases/latest/download}"
 id="io.github.jaden70749.teum"
 
 if defaults read -g AppleLanguages 2>/dev/null | sed -n 2p | grep -q '"*ko'; then ko=1; else ko=; fi
@@ -29,13 +29,16 @@ main() {
     [ -w "$folder" ] || folder="$HOME/Applications"
     [ -d "$HOME/Applications/Teum.app" ] && folder="$HOME/Applications"
     mkdir -p "$folder"
-    updating=
-    [ -d "$folder/Teum.app" ] && updating=1
+    # 새 버전에 통하지 않는 예전 권한은 Teum의 기록만 지워서 새로 물어보게 한다. 서명이 이어지면 그대로 둔다.
+    forget=
+    if [ -d "$folder/Teum.app" ]; then
+        rule=$(codesign -d -r- "$folder/Teum.app" 2>/dev/null | sed -n 's/^.*designated => //p')
+        codesign --verify -R="$rule" "$temp/Teum.app" 2>/dev/null || forget=1
+    fi
+    if [ -n "$forget" ]; then tccutil reset Accessibility "$id" >/dev/null 2>&1 || true; fi
     pkill -x Teum 2>/dev/null && sleep 1 || true
     rm -rf "$folder/Teum.app"
     ditto "$temp/Teum.app" "$folder/Teum.app"
-    # 예전 버전에 준 권한은 새 버전에 통하지 않으므로, Teum의 기록만 지워서 새로 물어보게 한다
-    if [ -n "$updating" ]; then tccutil reset Accessibility "$id" >/dev/null 2>&1 || true; fi
     open "$folder/Teum.app"
 
     say "설치 완료: $folder/Teum.app" "Done! $folder/Teum.app"

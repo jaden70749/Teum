@@ -48,6 +48,10 @@ enum Demo {
                     last = state
                     try? await Task.sleep(nanoseconds: 50_000_000)
                 }
+            case "replace":
+                // 업데이트한 뒤에도 권한이 남는지 볼 때
+                FileHandle.standardError.write(Data("trusted \(AXIsProcessTrusted())\n".utf8))
+                if let archive = environment["TEUM_ARCHIVE"] { FileHandle.standardError.write(Data("replaced \(Updater.demoReplace(with: URL(fileURLWithPath: archive)))\n".utf8)) }
             case "gems":
                 // 새로 생긴 작은 기능들을 차례로 보여 준다
                 func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }

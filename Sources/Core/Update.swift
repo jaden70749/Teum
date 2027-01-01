@@ -123,12 +123,26 @@ final class Updater {
         guard (try? files.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
               run("/usr/bin/ditto", ["-x", "-k", archive.path, folder.path]),
               Bundle(url: new)?.bundleIdentifier == AppInfo.bundleID,
-              run("/usr/bin/codesign", ["--verify", "--strict", new.path]),
-              (try? files.replaceItemAt(current, withItemAt: new)) != nil else { return false }
-        // 새로 만든 앱에는 예전 권한이 통하지 않으므로, Teum의 기록만 지워서 새로 물어보게 한다
-        Installer.forgetAccess()
-        return true
+              run("/usr/bin/codesign", ["--verify", "--strict", new.path]) else { return false }
+        let keeps = keepsAccess(from: current, to: new)
+        // 서명이 이어지지 않으면 예전 권한이 통하지 않으므로, Teum의 기록만 지워서 새로 물어보게 한다.
+        // 앱을 바꾼 바로 뒤에는 맥이 Teum을 찾지 못해 지워지지 않으므로 바꾸기 전에 지운다.
+        if !keeps { Installer.forgetAccess() }
+        return (try? files.replaceItemAt(current, withItemAt: new)) != nil
     }
+
+    // 맥은 권한을 줄 때 앱의 서명 조건을 적어 둔다. 새 앱이 그 조건에 맞으면 권한이 그대로 이어진다.
+    nonisolated private static func keepsAccess(from old: URL, to new: URL) -> Bool {
+        var oldCode: SecStaticCode?, newCode: SecStaticCode?, rule: SecRequirement?
+        guard SecStaticCodeCreateWithPath(old as CFURL, [], &oldCode) == errSecSuccess, let oldCode = oldCode,
+              SecCodeCopyDesignatedRequirement(oldCode, [], &rule) == errSecSuccess, let rule = rule,
+              SecStaticCodeCreateWithPath(new as CFURL, [], &newCode) == errSecSuccess, let newCode = newCode else { return false }
+        return SecStaticCodeCheckValidity(newCode, [], rule) == errSecSuccess
+    }
+
+    #if DEMO
+    nonisolated static func demoReplace(with archive: URL) -> Bool { replace(Bundle.main.bundleURL, with: archive) }
+    #endif
 
     nonisolated fileprivate static func run(_ path: String, _ arguments: [String]) -> Bool {
         let process = Process()

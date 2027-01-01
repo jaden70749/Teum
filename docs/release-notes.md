@@ -1,7 +1,7 @@
-**Fixed**
+**New**
 
-- Clicks on shelf files and their buttons no longer get lost when your hand moves a little.
-- The small X on shelf files is gone. Select files and press the trash button instead.
+- **Permissions survive updates.** From this version on, updating Teum keeps the Accessibility access you gave it. Turn it on one last time after this update.
+- **Open source.** Teum is now under the MIT License.
 
 **Install or update**
 
@@ -15,7 +15,7 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-**고친 것**
+**새로워진 것**
 
-- 손이 살짝만 움직여도 보관함 파일과 버튼의 클릭이 사라지던 문제
-- 보관함 파일의 작은 X 버튼 제거. 파일을 고른 뒤 휴지통으로 빼기
+- **업데이트해도 권한 유지.** 이번 업데이트 뒤 손쉬운 사용 권한을 한 번만 더 켜면, 다음부터는 그대로 유지
+- **오픈소스.** MIT 라이선스 적용
