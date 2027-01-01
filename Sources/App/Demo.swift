@@ -71,6 +71,8 @@ enum Demo {
         await press(tr("완료", "Done"), 6)
     }
 
+    private static var environmentIsSilent: Bool { ProcessInfo.processInfo.environment["TEUM_SILENT"] != nil }
+
     static func press(_ window: NSWindow, at point: NSPoint) {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -98,6 +100,26 @@ enum Demo {
         let data = Data(report.utf8)
         expect("reads the lower earbud", Earbuds.battery(of: "Mina's AirPods Pro", in: data) == 87)
         expect("reads a single battery", Earbuds.battery(of: "Speaker", in: data) == 64)
+        expect("plays only the chosen app", MusicApps.choice(source: .spotify, last: "com.apple.Music", hasSpotify: true) == .spotify
+            && MusicApps.choice(source: .automatic, last: "com.spotify.client", hasSpotify: true) == .spotify
+            && MusicApps.choice(source: .automatic, last: "com.google.Chrome", hasSpotify: true) == .youtubeMusic)
+        func isRunning(_ bundle: String) -> Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty }
+        if environmentIsSilent {
+            Prefs.source = .youtubeMusic
+            app.music.send(.next)
+            MusicApps.start()
+            await wait(8)
+            expect("YouTube Music opens the browser", isRunning("com.apple.Safari"))
+            expect("and Apple Music stays closed", !isRunning("com.apple.Music"))
+            Prefs.source = .appleMusic
+            MusicApps.start()
+            await wait(8)
+            expect("Apple Music opens when chosen", isRunning("com.apple.Music"))
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Music").forEach { $0.forceTerminate() }
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").forEach { $0.forceTerminate() }
+            Prefs.source = .automatic
+            await wait(1)
+        }
         expect("knows when there is none", Earbuds.battery(of: "Mouse", in: data) == nil && Earbuds.battery(of: "Nobody", in: data) == nil)
         app.showWelcome()
         await wait(4.5)

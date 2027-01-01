@@ -232,7 +232,7 @@ final class MusicWidget: WidgetView {
                                 size: 15, fillAlpha: 0, help: tr("이전 곡", "Previous")) { music.send(.previous) }
         playButton = PillButton(frame: NSRect(x: 0, y: 0, width: 40, height: 40), symbol: "play.fill",
                                 size: 23, fillAlpha: 0, help: tr("재생 또는 일시 정지", "Play or pause")) {
-            if music.track == nil { MusicApps.start(music) } else { music.send(.toggle) }
+            if music.track == nil { MusicApps.start() } else { music.send(.toggle) }
         }
         nextButton = PillButton(frame: NSRect(x: 0, y: 0, width: 36, height: 36), symbol: "forward.fill",
                                 size: 15, fillAlpha: 0, help: tr("다음 곡", "Next")) { music.send(.next) }
@@ -971,34 +971,50 @@ final class HomePage: FlippedView {
 
 @MainActor
 enum MusicApps {
-    // 아무것도 재생하고 있지 않을 때 재생 버튼을 누르면. 이어서 들을 것이 없으면 고른 앱이나 마지막에 듣던 앱을 연다.
-    static func start(_ music: MusicModel) {
-        music.send(.toggle)
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            guard music.track == nil else { return }
-            let last = Prefs.store.string(forKey: "lastPlayer")
-            let source = Prefs.source != .automatic ? Prefs.source : [.spotify, .appleMusic, .youtubeMusic].first { last != nil && $0.matches(last) }
-            switch source {
-            case .spotify: openSpotify()
-            case .youtubeMusic: openYouTubeMusic()
-            default: openAppleMusic()
-            }
+    private static let spotify = "com.spotify.client"
+    private static let appleMusic = "com.apple.Music"
+    private static var startedAt = Date.distantPast
+
+    // 재생 버튼을 눌렀을 때 틀 곳 하나. 설정에서 골랐으면 그것, 아니면 마지막에 듣던 것.
+    static func choice(source: Prefs.Source, last: String?, hasSpotify: Bool) -> Prefs.Source {
+        if source != .automatic { return source }
+        if let last = last, let used = [Prefs.Source.spotify, .appleMusic, .youtubeMusic].first(where: { $0.matches(last) }) { return used }
+        return hasSpotify ? .spotify : .appleMusic
+    }
+
+    // 아무것도 재생하고 있지 않을 때 재생 버튼을 누르면 그 앱 하나만 켜서 튼다.
+    // 맥 전체에 보내는 재생 신호는 쓰지 않는다. 그러면 고르지 않은 Apple Music까지 켜진다.
+    static func start() {
+        guard Date().timeIntervalSince(startedAt) > 4 else { return }       // 여러 번 눌러도 한 번만
+        startedAt = Date()
+        let hasSpotify = NSWorkspace.shared.urlForApplication(withBundleIdentifier: spotify) != nil
+        switch choice(source: Prefs.source, last: Prefs.store.string(forKey: "lastPlayer"), hasSpotify: hasSpotify) {
+        case .spotify where hasSpotify: play("Spotify", spotify)
+        case .spotify: open("https://open.spotify.com")
+        case .youtubeMusic: open("https://music.youtube.com")
+        default: play("Music", appleMusic)
         }
     }
 
-    static func openSpotify() {
-        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client")
-        if let url = app ?? URL(string: "https://open.spotify.com") { NSWorkspace.shared.open(url) }
+    private static func open(_ address: String) {
+        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
     }
 
-    static func openAppleMusic() {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Music") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    static func openYouTubeMusic() {
-        if let url = URL(string: "https://music.youtube.com") { NSWorkspace.shared.open(url) }
+    private static func play(_ name: String, _ bundle: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return }
+        NSWorkspace.shared.open(url)
+        // 막 켜진 앱은 준비될 때까지 재생을 못 알아들을 수 있어서 몇 번 다시 부탁한다
+        let script = """
+        tell application "\(name)"
+            repeat 12 times
+                try
+                    play
+                    if player state is playing then exit repeat
+                end try
+                delay 0.7
+            end repeat
+        end tell
+        """
+        DispatchQueue.global().async { NowPlayingReader.runScript(["-e", script], limit: 60) }      // 처음에는 권한을 묻는 동안 기다린다
     }
 }

@@ -45,7 +45,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>12.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSAppleEventsUsageDescription</key><string>Used to control songs in Spotify.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Used to play and control songs in your music app.</string>
     <key>NSCalendarsUsageDescription</key><string>Used to show your next event in the notch.</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>Used to show your next event in the notch.</string>
     <key>NSCameraUsageDescription</key><string>Used by the mirror to show you yourself. Nothing is saved or sent.</string>
@@ -53,7 +53,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 cat > "$app/Contents/Resources/ko.lproj/InfoPlist.strings" <<'STRINGS'
-"NSAppleEventsUsageDescription" = "Spotify의 노래를 조절하는 데 사용합니다.";
+"NSAppleEventsUsageDescription" = "고른 음악 앱의 노래를 틀고 조절하는 데 사용합니다.";
 "NSCalendarsUsageDescription" = "다음 일정을 노치에 보여 주는 데 사용합니다.";
 "NSCalendarsFullAccessUsageDescription" = "다음 일정을 노치에 보여 주는 데 사용합니다.";
 "NSCameraUsageDescription" = "거울 기능에서 내 모습을 보여 주는 데 사용합니다. 저장하거나 보내지 않습니다.";

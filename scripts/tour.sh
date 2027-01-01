@@ -34,24 +34,8 @@ film() { # 이름 언어(1 한국어, 2 영어)
 defaults delete $id 2>/dev/null
 defaults write $id language -int 1
 defaults write $id imported -bool true
-TEUM_FILL=1 TEUM_SCENE=check limit 60 build/Teum.app/Contents/MacOS/Teum 2>&1 | tee "$out/check.txt"
-if [ "${1:-}" = check ]; then
-    # 이어폰 연결 표시와 음악이 없을 때의 모습
-    clip() { # 이름 장면 초
-        TEUM_SCENE="$2" TEUM_DELAY=2.5 build/Teum.app/Contents/MacOS/Teum &
-        sleep 1
-        limit 30 screencapture -v -V "$3" "$out/$1.mov"
-        pkill -x Teum
-        sleep 1
-    }
-    defaults write $id widgets -array music clock
-    clip earbuds earbuds 9
-    TEUM_SILENT=1 clip earbuds-quiet earbuds 9
-    TEUM_SILENT=1 clip silent notch 5
-    defaults write $id widgets -array music clock timer
-    TEUM_SILENT=1 clip silent-small notch 5
-    exit 0
-fi
+TEUM_SILENT=1 TEUM_FILL=1 TEUM_SCENE=check limit 100 build/Teum.app/Contents/MacOS/Teum 2>&1 | tee "$out/check.txt"
+[ "${1:-}" = check ] && exit 0
 film ko 1 || film ko 1
 film en 2 || film en 2
 ls -la "$out"

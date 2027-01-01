@@ -49,7 +49,7 @@ enum NowPlayingReader {
     }
 
     @discardableResult
-    static func runScript(_ arguments: [String]) -> Data? {
+    static func runScript(_ arguments: [String], limit: Double = 4) -> Data? {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -57,8 +57,8 @@ enum NowPlayingReader {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
-        // 응답이 없으면 4초 뒤에 포기한다
-        DispatchQueue.global().asyncAfter(deadline: .now() + 4) {
+        // 응답이 없으면 기다리다 포기한다
+        DispatchQueue.global().asyncAfter(deadline: .now() + limit) {
             if process.isRunning { process.terminate() }
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()
@@ -229,6 +229,7 @@ final class MusicModel {
     }
 
     func send(_ command: MediaCommand) {
+        guard track != nil else { return }      // 들을 것이 없을 때 보내면 맥이 Apple Music을 켠다
         commandCount += 1
         if command == .toggle, track != nil {
             // 실제 결과를 기다리지 않고 화면부터 바꿔서 바로 반응하게 한다

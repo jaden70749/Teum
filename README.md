@@ -92,7 +92,7 @@ Everything is optional. Teum works without them, just with less.
 | **Accessibility** | Replacing the Mac's brightness and volume display, and pasting straight from the clipboard page |
 | **Calendars** | Showing your next event |
 | **Camera** | The mirror. Nothing is saved or sent |
-| **Automation (Spotify)** | Controlling Spotify when macOS won't |
+| **Automation** | Starting and controlling songs in Spotify or Apple Music |
 
 macOS forgets the Accessibility permission when Teum updates, so you may need to turn it on again.
 
