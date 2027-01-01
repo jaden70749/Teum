@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [shots]
+permissions:
+  contents: write
 jobs:
   shoot:
     runs-on: macos-26
@@ -16,3 +18,10 @@ jobs:
         with:
           name: shots
           path: build/shots
+      # 찍은 그림을 임시 브랜치에 올려 둔다. README에 넣을 것을 고르고 나면 지운다.
+      - run: |
+          cd build/shots
+          git init -q -b shots-output
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Screenshots"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-output
