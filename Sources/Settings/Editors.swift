@@ -266,19 +266,9 @@ final class WidgetEditor: FlippedView {
     }
 
     private func toggle(_ kind: WidgetKind) {
-        var list = kinds
-        if let index = list.firstIndex(of: kind) {
-            list.remove(at: index)
-        } else {
-            guard list.reduce(kind.slots, { $0 + $1.slots }) <= WidgetKind.slotCount else { return NSSound.beep() }
-            if kind == .music {
-                Prefs[.music] = true
-                list.insert(kind, at: 0)
-            } else {
-                list.append(kind)
-            }
-        }
-        save(list)
+        guard Prefs.toggleWidget(kind) else { return NSSound.beep() }
+        reload()
+        onChange?()
     }
 
     private func save(_ list: [WidgetKind]) {

@@ -241,6 +241,24 @@ enum Prefs {
         set { Prefs.store.set(newValue.map { $0.rawValue }, forKey: "widgets") }
     }
 
+    // 홈에 위젯을 넣거나 뺀다. 자리가 모자라면 그대로 두고 false를 돌려준다.
+    static func toggleWidget(_ kind: WidgetKind) -> Bool {
+        var list = visibleWidgets
+        if let index = list.firstIndex(of: kind) {
+            list.remove(at: index)
+        } else {
+            guard list.reduce(kind.slots, { $0 + $1.slots }) <= WidgetKind.slotCount else { return false }
+            if kind == .music {
+                Prefs[.music] = true
+                list.insert(kind, at: 0)
+            } else {
+                list.append(kind)
+            }
+        }
+        widgets = list
+        return true
+    }
+
     // 음악 기능을 꺼 두었으면 음악 위젯은 빼고 보여 준다
     static var visibleWidgets: [WidgetKind] { widgets.filter { Prefs[.music] || $0 != .music } }
 

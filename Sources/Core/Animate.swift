@@ -5,7 +5,13 @@ import QuartzCore
 
 @MainActor
 enum Animate {
-    private static var isReduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static var isReduced: Bool {
+        #if DEMO
+        return false            // 찍는 맥에는 동작 줄이기가 켜져 있다
+        #else
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #endif
+    }
 
     // 가운데를 기준으로 크기를 바꾸는 변환
     private static func transform(_ view: NSView, scale: CGFloat, dx: CGFloat = 0, dy: CGFloat = 0) -> NSValue {

@@ -30,12 +30,135 @@ enum Demo {
                 }
                 try? await Task.sleep(nanoseconds: 1_600_000_000)
                 app.closeAll()
+            case "welcome": await tour(app)
+            case "check": await check(app)
             case "timer": app.notches.first?.openTimer()
             case "tab": if let tab = NotchTab(rawValue: Int(parts.last ?? "") ?? 0) { app.notches.first?.show(tab) }
             case "settings": app.settings.show(section: .init(rawValue: Int(parts.last ?? "") ?? 0))
             default: break
             }
         }
+    }
+
+    // 처음 안내를 저절로 넘기며 보여 준다
+    private static func tour(_ app: AppDelegate) async {
+        func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+        // 나중에 영상에서 그 순간을 찾을 수 있게 시각을 남긴다
+        func mark(_ name: String) { FileHandle.standardError.write(Data("\(name) \(Date().timeIntervalSince1970)\n".utf8)) }
+        func pick(_ kind: WidgetKind) {
+            _ = Prefs.toggleWidget(kind)
+            app.settings.onChange?()
+        }
+        mark("hello")
+        app.showWelcome()
+        guard let guide = app.welcome else { return }
+        await wait(5)
+        mark("notch")
+        guide.next()
+        await wait(4)
+        mark("open")
+        app.guideNotch?.open()
+        await wait(3)
+        mark("widgets")
+        guide.next()
+        await wait(3)
+        mark("timer")
+        pick(.timer)
+        await wait(3)
+        mark("look")
+        guide.next()
+        await wait(3)
+        mark("blue")
+        Prefs.accentIndex = 4
+        app.settings.onChange?()
+        app.guideNotch?.show(.timer)
+        guide.refresh()
+        await wait(3)
+        mark("calendar")
+        Prefs[.calendarStyle] = 1
+        app.settings.onChange?()
+        app.guideNotch?.show(.home)
+        guide.refresh()
+        await wait(3)
+        mark("extras")
+        guide.next()
+        await wait(3)
+        mark("done")
+        guide.next()
+        await wait(3)
+        mark("end")
+        guide.next()
+    }
+
+    static func press(_ window: NSWindow, at point: NSPoint) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                NSApplication.shared.postEvent(event, atStart: false)
+            }
+        }
+    }
+
+    // 처음 안내의 버튼을 하나씩 눌러 보고, 기대한 대로 바뀌었는지 적는다
+    private static func check(_ app: AppDelegate) async {
+        func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+        func expect(_ name: String, _ isRight: Bool) { FileHandle.standardError.write(Data("\(isRight ? "PASS" : "FAIL") \(name)\n".utf8)) }
+        func press(_ x: CGFloat, _ y: CGFloat) async {
+            app.welcome?.press(x, y)
+            await wait(0.9)
+        }
+        let isOpen = { app.guideNotch?.isOpen == true }
+        let next: (CGFloat, CGFloat) = (560, 405)
+        app.showWelcome()
+        await wait(2.5)
+        expect("starts at hello", app.welcome?.step == .hello)
+        await press(app.welcome.map { _ in Prefs.isKorean ? 465 : 455 } ?? 0, 405)
+        expect("switches to English", !Prefs.isKorean)
+        await press(440, 405)
+        expect("switches back to Korean", Prefs.isKorean)
+        expect("settings window stays hidden", app.settings.window?.isVisible != true)
+        await press(next.0, next.1)
+        expect("goes to notch", app.welcome?.step == .notch)
+        if let panel = app.guideNotch?.panel { Self.press(panel, at: NSPoint(x: panel.frame.width / 2, y: panel.frame.height - 12)) }
+        await wait(1.2)
+        expect("clicking the notch opens it", isOpen())
+        await press(next.0, next.1)
+        expect("goes to widgets, notch stays open", app.welcome?.step == .widgets && isOpen())
+        await press(392, 160)
+        expect("adds the timer", Prefs.visibleWidgets.contains(.timer) && isOpen())
+        await press(80, 290)
+        expect("refuses a fifth slot", !Prefs.visibleWidgets.contains(.awake))
+        await press(290, 160)
+        expect("removes the calendar", !Prefs.visibleWidgets.contains(.calendar))
+        await press(80, 290)
+        expect("adds Keep Awake", Prefs.visibleWidgets.contains(.awake))
+        await press(next.0, next.1)
+        expect("goes to look", app.welcome?.step == .look && isOpen())
+        await press(357, 135)
+        expect("picks blue", Prefs.accentIndex == 4 && isOpen())
+        await press(490, 220)
+        expect("picks the plain calendar", Prefs[.calendarStyle] == 1)
+        await press(330, 332)
+        await wait(1)
+        expect("picks bouncy and replays", Prefs.motion != .standard || isOpen())
+        await press(465, 405)
+        expect("goes back", app.welcome?.step == .widgets)
+        await press(next.0, next.1)
+        await press(next.0, next.1)
+        expect("goes to extras, notch closes", app.welcome?.step == .extras && !isOpen())
+        await press(563, 300)
+        expect("turns off clipboard history", !Prefs[.clipboard])
+        await press(next.0, next.1)
+        expect("goes to done", app.welcome?.step == .done)
+        await press(530, 405)
+        await wait(2.5)
+        expect("finishes", app.welcome == nil && Prefs.store.bool(forKey: "welcomed"))
+        app.showWelcome()
+        await wait(2.5)
+        await press(608, 32)
+        await wait(2)
+        expect("can be shown again and skipped", app.welcome == nil)
+        NSApplication.shared.terminate(nil)
     }
 
     // 견본 앨범 표지

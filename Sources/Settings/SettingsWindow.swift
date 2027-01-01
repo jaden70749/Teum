@@ -6,6 +6,7 @@ final class SettingsWindowController: NSWindowController {
     var onChange: (() -> Void)?             // 설정이 바뀔 때마다 불린다
     var onLevelPreview: (() -> Void)?       // HUD를 꾸미면 노치에 한 번 띄워 본다
     var onMotionPreview: (() -> Void)?      // 움직임을 바꾸면 노치가 한 번 시범을 보인다
+    var onWelcome: (() -> Void)?            // 처음 안내를 다시 보여 준다
     var onLanguage: (() -> Void)?           // 언어를 바꾸면 이 창까지 새로 만들어야 한다
 
     // 왼쪽 목록. 여기 적은 순서대로 나오고, 비슷한 것끼리 네 묶음으로 나눈다.
@@ -39,7 +40,7 @@ final class SettingsWindowController: NSWindowController {
     private var dots: [ColorDot] = []
     private let editor: WidgetEditor
     private let tabEditor = TabEditor(origin: .zero)
-    private let context: WidgetContext
+    let context: WidgetContext
     private let updater: Updater
     private let updateLabel = makeLabel("", 12, .regular, .secondaryLabelColor, frame: NSRect(x: 0, y: 5, width: 170, height: 17), align: .right)
     private var updateButton: NSButton!
@@ -594,6 +595,7 @@ final class SettingsWindowController: NSWindowController {
         let page = SettingsGroup.Row(title: "GitHub", note: AppInfo.repository, control: button(tr("열기", "Open")) {
             if let url = URL(string: "https://github.com/" + AppInfo.repository) { NSWorkspace.shared.open(url) }
         })
+        let guide = SettingsGroup.Row(title: tr("처음 안내", "Welcome tour"), note: nil, control: button(tr("다시 보기", "Show Again")) { [weak self] in self?.onWelcome?() })
         let reset = SettingsGroup.Row(title: tr("설정 초기화", "Reset settings"), note: tr("메모와 언어는 그대로 둡니다.", "Keeps your notes and language."),
                                       control: button(tr("초기화…", "Reset…")) { [weak self] in
             let alert = NSAlert()
@@ -610,7 +612,7 @@ final class SettingsWindowController: NSWindowController {
         return [
             Block(view: top),
             rows(nil, [toggle(.autoUpdate, tr("새 버전 자동으로 찾기", "Look for new versions"),
-                              tr("GitHub에서 확인만 하고, 누르기 전에는 설치하지 않습니다.", "Checks GitHub. Nothing installs until you click.")), page, restart, reset]),
+                              tr("GitHub에서 확인만 하고, 누르기 전에는 설치하지 않습니다.", "Checks GitHub. Nothing installs until you click.")), guide, page, restart, reset]),
         ]
     }
 

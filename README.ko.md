@@ -33,6 +33,14 @@ curl -fsSL https://raw.githubusercontent.com/jaden70749/Teum/main/install.sh | b
 
 </details>
 
+## 처음 켜면
+
+Teum을 처음 켜면 안내가 나와요. 진짜 노치를 눌러 보고, 위젯과 색을 고르면 바로바로 바뀌는 걸 볼 수 있어요.
+
+<div align="center"><img src="docs/welcome-ko.gif" width="720" alt="빛나는 틈이 벌어지며 창이 열리고 노치를 가리키는 처음 안내"></div>
+
+다시 보고 싶으면 **설정 › 정보 › 처음 안내**에서 열 수 있어요.
+
 ## 노치 안에
 
 <div align="center"><img src="docs/notch.gif" width="760" alt="노치가 펼쳐지는 모습"></div>

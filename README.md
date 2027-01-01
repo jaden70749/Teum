@@ -36,6 +36,14 @@ That's it. It downloads the latest release, checks it, puts Teum in Applications
 
 </details>
 
+## The first minute
+
+The first time you open Teum, it shows you around: click the real notch, pick your widgets and colors, and watch them change as you choose.
+
+<div align="center"><img src="docs/welcome.gif" width="720" alt="The welcome tour: a line of light opens into a window, then points to the notch"></div>
+
+Want to see it again? **Settings › About › Welcome tour**.
+
 ## In the notch
 
 <div align="center"><img src="docs/notch.gif" width="760" alt="The notch opening"></div>
@@ -128,6 +136,7 @@ open build/Teum.app
 |---|---|
 | `Sources/Core` | Settings, music, timer, updates, shared views |
 | `Sources/Notch` | The notch and its pages |
+| `Sources/Welcome` | The tour on first launch |
 | `Sources/Settings` | The settings window |
 | `scripts` | Building the app and taking the pictures above |
 

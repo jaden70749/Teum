@@ -1,4 +1,4 @@
-The first release of Teum: widgets in your MacBook's notch.
+**New: a welcome tour.** The first time you open Teum, a line of light opens into a short guide. Click the real notch, pick your widgets and colors, and watch the notch change as you choose. Already using Teum? Find it in **Settings › About › Welcome tour**.
 
 **Install or update**
 
@@ -12,4 +12,4 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-Teum의 첫 버전이에요. 맥북 노치를 누르면 위젯이 펼쳐져요. 위의 한 줄을 터미널에 붙여 넣으면 설치돼요.
+**처음 안내가 생겼어요.** Teum을 처음 켜면 빛나는 틈이 열리면서 노치를 눌러 보고, 위젯과 색을 고르도록 도와줘요. 이미 쓰고 있다면 **설정 › 정보 › 처음 안내**에서 볼 수 있어요. 위의 한 줄을 다시 실행하면 업데이트돼요.

@@ -320,12 +320,19 @@ final class ScreenNotch: NSObject {
         open(.timer)
     }
 
-    #if DEMO
+    // 펼쳐져 있으면 탭만 바꾸고, 접혀 있으면 그 탭으로 펼친다
     func show(_ tab: NotchTab) {
-        select(tab)
-        open(tab)
+        if notch.isOpen { if selected != tab { select(tab) } } else { open(tab) }
     }
-    #endif
+
+    // 접었다가 다시 펼쳐서 고른 움직임을 보여 준다
+    func replay() {
+        close()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            self?.open()
+        }
+    }
 
     // 따로 정하지 않으면 언제나 홈부터 보여 준다
     func open(_ tab: NotchTab = .home) {
@@ -401,7 +408,7 @@ final class ScreenNotch: NSObject {
             pointerTimer = nil
             return
         }
-        guard Prefs[.hoverToOpen] else { return }
+        guard Prefs[.hoverToOpen], !app.isGuiding else { return }
         if isPointer(over: notch.openSize, slack: 6) {
             hasEntered = true
             leftAt = nil

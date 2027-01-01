@@ -6,6 +6,14 @@ class FlippedView: NSView {
     override var isFlipped: Bool { true }   // 왼쪽 위가 (0, 0)이라 배치하기 편하다
 }
 
+extension NSView {
+    // 안에 든 것까지 모두 다시 그린다
+    func redrawAll() {
+        needsDisplay = true
+        subviews.forEach { $0.redrawAll() }
+    }
+}
+
 @MainActor
 func makeLabel(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight = .regular,
                _ color: NSColor = .white, frame: NSRect, align: NSTextAlignment = .left) -> NSTextField {

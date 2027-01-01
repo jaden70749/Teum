@@ -49,17 +49,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEMO
         Demo.start(self)
         #else
-        // 처음 켰을 때는 무엇을 할 수 있는지 설정 창으로 보여 준다
-        if !Prefs.store.bool(forKey: "welcomed") {
-            Prefs.store.set(true, forKey: "welcomed")
-            settings.show()
-        }
+        if !Prefs.store.bool(forKey: "welcomed") { showWelcome() }
         #endif
     }
 
+    // MARK: 처음 안내
+
+    private(set) var welcome: WelcomeController?
+    var guideNotch: ScreenNotch? { current }
+    // 안내에서 무엇을 고르는 동안에는 다른 곳을 눌러도 노치를 접지 않는다
+    var isGuiding: Bool { welcome?.holdsNotch == true }
+
+    func showWelcome() {
+        guard welcome == nil else { return }
+        settings.close()
+        let new = WelcomeController(app: self)
+        welcome = new
+        new.start()
+    }
+
+    func welcomeEnded(_ old: WelcomeController) { if welcome === old { welcome = nil } }
+
+    func greet() { announce(tr("준비됐어요", "Ready when you are"), symbol: "sparkles") }
+
     // 이미 켜져 있는 앱의 아이콘을 다시 누르면 설정 창을 연다
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        settings.show()
+        if welcome == nil { settings.show() }
         return true
     }
 
@@ -79,11 +94,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settings.onLevelPreview = { [weak self] in self?.showVolume(SystemVolume.read() ?? 0.7, muted: false) }
         settings.onMotionPreview = { [weak self] in self?.current?.previewMotion() }
+        settings.onWelcome = { [weak self] in self?.showWelcome() }
         settings.onLanguage = { [weak self] in self?.changeLanguage() }
     }
 
     // 언어를 바꾸면 글자가 들어 있는 것을 모두 새로 만들고, 설정 창은 보던 자리에 다시 연다
-    private func changeLanguage() {
+    func changeLanguage() {
         guard let old = settings else { return }
         notches.forEach { $0.remove() }
         notches = []
@@ -91,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         makeSettings()
         applyPrefs()
         if let place = old.window?.frame.origin { settings.window?.setFrameOrigin(place) }
-        settings.show(section: old.section)
+        if old.window?.isVisible == true { settings.show(section: old.section) }
         old.close()
     }
 
@@ -126,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         levels.display = Displays.brightnessTarget
         syncScreens()
         settings.showDisplays()
+        welcome?.fitScreen()
     }
 
     func closeAll(except kept: ScreenNotch? = nil) {
@@ -176,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // 다른 곳을 클릭하거나 Esc를 누르면 접는다
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            self?.closeAll()
+            if self?.isGuiding != true { self?.closeAll() }
             self?.dragStamp = self?.dragBoard.changeCount ?? 0
         }) { monitors.append(outside) }
         if let dragging = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged, handler: { [weak self] _ in
@@ -192,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 open.close()
                 return nil
             }
-            if event.window !== open.panel { open.close() }
+            if event.window !== open.panel && !self.isGuiding { open.close() }
             return event
         }) { monitors.append(inside) }
     }

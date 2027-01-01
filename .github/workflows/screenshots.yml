@@ -8,11 +8,12 @@ permissions:
 jobs:
   shoot:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: scripts/build.sh --demo
-      - run: scripts/shoot.sh
+      # 커밋 메시지에 [tour]가 있으면 처음 안내만 찍고, [check]가 있으면 눌러 보기만 한다
+      - run: scripts/${{ contains(github.event.head_commit.message, '[check]') && 'tour.sh check' || contains(github.event.head_commit.message, '[tour]') && 'tour.sh' || 'shoot.sh' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
