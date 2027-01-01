@@ -295,6 +295,7 @@ final class NotchView: FlippedView {
         var name: String
         var symbol: String
         var battery: Int?           // 연결된 직후에는 아직 모른다
+        var text: String?           // 배터리 대신 보여 줄 짧은 글. 한/영 전환이나 재생 표시에 쓴다.
     }
 
     private let deviceIcon = makeIcon("headphones", 15, .white, frame: .zero)
@@ -309,7 +310,7 @@ final class NotchView: FlippedView {
             if let device = device, device != oldValue {
                 deviceIcon.image = NSImage(systemSymbolName: device.symbol, accessibilityDescription: nil)
                 deviceName.stringValue = device.name
-                deviceText.stringValue = device.battery.map { "\($0)%" } ?? tr("연결됨", "Connected")
+                deviceText.stringValue = device.battery.map { "\($0)%" } ?? device.text ?? tr("연결됨", "Connected")
                 deviceRing.isHidden = device.battery == nil
                 if let battery = device.battery {
                     if oldValue != nil { Animate.crossfade(deviceText, duration: 0.25) }
@@ -317,7 +318,7 @@ final class NotchView: FlippedView {
                     deviceRing.show(battery)
                 }
                 // 양쪽 너비는 같아야 노치가 가운데에 있다. 왼쪽은 아이콘과 이름, 오른쪽은 배터리.
-                deviceWidth = max(14 + 26 + nameWidth + 4, 90)
+                deviceWidth = device.name.isEmpty ? 46 : max(14 + 26 + nameWidth + 4, 90)
             }
             fadeIfNeeded()
         }

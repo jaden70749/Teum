@@ -160,6 +160,8 @@ final class ScreenNotch: NSObject {
     private func connect() {
         notch.onNotchClick = { [weak self] in
             guard let self = self else { return }
+            // ⌥를 누른 채 누르면 펼치지 않고 재생하거나 멈춘다
+            if !self.notch.isOpen, NSEvent.modifierFlags.contains(.option), self.app.music.track != nil { return self.control(.toggle) }
             if self.notch.isOpen { self.close() } else { self.open() }
         }
         notch.onHover = { [weak self] inside in self?.hoverChanged(inside) }
@@ -236,6 +238,12 @@ final class ScreenNotch: NSObject {
     // MARK: 이어폰 연결 표시
 
     private var deviceCount = 0
+
+    // 짧은 표시. 이어폰 이름이 떠 있을 때는 끼어들지 않는다.
+    func flash(_ symbol: String, _ text: String) {
+        if let now = notch.device, !now.name.isEmpty { return }
+        show(NotchView.Device(name: "", symbol: symbol, battery: nil, text: text), seconds: 1.1)
+    }
 
     func show(_ device: NotchView.Device, seconds: Double) {
         guard !notch.isOpen else { return }
@@ -504,13 +512,22 @@ final class ScreenNotch: NSObject {
         if Date().timeIntervalSince(left) >= Double(Prefs[.leaveDelay]) { close() }
     }
 
+    // 접힌 노치에서 바로 음악 조절하기
+    func control(_ command: MediaCommand) {
+        guard app.music.track != nil else { return }
+        let symbol = command == .next ? "forward.fill" : command == .previous ? "backward.fill" : app.music.isPlaying ? "pause.fill" : "play.fill"
+        app.music.send(command)
+        haptic(.levelChange)
+        flash(symbol, command == .toggle ? "" : command == .next ? tr("다음", "Next") : tr("이전", "Prev"))
+    }
+
     private func swiped(_ direction: NotchView.Swipe) {
         guard Prefs[.gestures] else { return }
         switch direction {
         case .down: open()
         case .up: close()
         case .left, .right:
-            guard notch.isOpen else { return }
+            guard notch.isOpen else { return control(direction == .left ? .next : .previous) }
             let enabled = Tab.ordered.filter { $0.isEnabled }
             guard let now = enabled.firstIndex(of: selected) else { return }
             let next = now + (direction == .left ? 1 : -1)

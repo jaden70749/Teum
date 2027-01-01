@@ -14,19 +14,19 @@ final class SettingsWindowController: NSWindowController {
         case general, displays
         case layout, look
         case music, levels, tools, alerts
-        case about
+        case tips, about
 
-        var startsGroup: Bool { [.layout, .music, .about].contains(self) }
+        var startsGroup: Bool { [.layout, .music, .tips].contains(self) }
         var title: String {
-            [tr("일반", "General"), tr("디스플레이", "Displays"), tr("화면 구성", "Layout"), tr("모양", "Appearance"), tr("음악", "Music"), tr("밝기와 음량", "Brightness & Volume"), tr("도구", "Tools"), tr("알림", "Alerts"), tr("정보", "About")][rawValue]
+            [tr("일반", "General"), tr("디스플레이", "Displays"), tr("화면 구성", "Layout"), tr("모양", "Appearance"), tr("음악", "Music"), tr("밝기와 음량", "Brightness & Volume"), tr("도구", "Tools"), tr("알림", "Alerts"), tr("숨은 기능", "Hidden Gems"), tr("정보", "About")][rawValue]
         }
         var symbol: String {
             ["gearshape.fill", "display.2", "rectangle.3.group.fill", "paintpalette.fill", "music.note", "sun.max.fill",
-             "wrench.and.screwdriver.fill", "bell.fill", "info.circle.fill"][rawValue]
+             "wrench.and.screwdriver.fill", "bell.fill", "sparkles", "info.circle.fill"][rawValue]
         }
         var color: NSColor {
             [.systemGray, .systemBlue, .systemIndigo, .systemPurple, .systemPink, .systemYellow, .systemOrange, .systemRed,
-             .systemGray][rawValue]
+             .systemTeal, .systemGray][rawValue]
         }
     }
     private(set) var section = Section.general
@@ -272,6 +272,7 @@ final class SettingsWindowController: NSWindowController {
         case .levels: return levelsPage()
         case .tools: return toolsPage()
         case .alerts: return alertsPage()
+        case .tips: return tipsPage()
         case .about: return aboutPage()
         }
     }
@@ -562,12 +563,34 @@ final class SettingsWindowController: NSWindowController {
             rows(tr("노치에 잠깐 보여 주기", "Show briefly in the notch"), [
                 toggle(.peek, tr("곡이 바뀌면 제목", "Song title when it changes")),
                 toggle(.earphones, tr("이어폰을 연결하면 이름과 배터리", "Headphones and battery when they connect")),
-                toggle(.power, tr("충전을 시작하면 배터리", "Battery when charging starts")),
+                toggle(.power, tr("충전 시작, 충전 완료, 배터리 부족", "Charging, fully charged and low battery")),
+                toggle(.keyboard, tr("입력 언어와 Caps Lock", "Input language and Caps Lock")),
                 toggle(.agendaAlert, tr("일정 10분 전에 알림", "Events 10 minutes ahead")),
             ]),
             rows(tr("일정", "Events"), [
                 SettingsGroup.Row(title: tr("맥 캘린더", "Mac calendar"), note: tr("일정을 읽기만 하고, 바꾸거나 보내지 않습니다.", "Only reads your events. Nothing is changed or sent."),
                                   control: button(tr("연결…", "Connect…")) { [weak self] in self?.context.agenda.connect() }),
+            ]),
+        ]
+    }
+
+    // 써 보지 않으면 모를 기능들
+    private func tipsPage() -> [Block] {
+        func tip(_ symbol: String, _ title: String, _ note: String) -> SettingsGroup.Row {
+            SettingsGroup.Row(title: title, note: note, control: makeIcon(symbol, 16, .secondaryLabelColor, frame: NSRect(x: 0, y: 0, width: 30, height: 24)))
+        }
+        return [
+            rows(tr("접힌 노치에서", "On the closed notch"), [
+                tip("hand.draw.fill", tr("옆으로 쓸면 곡이 넘어가요", "Swipe sideways to change songs"), tr("왼쪽은 다음 곡, 오른쪽은 이전 곡.", "Left for next, right for previous.")),
+                tip("playpause.fill", tr("⌥를 누른 채 누르면 재생하고 멈춰요", "⌥-click to play or pause"), tr("노치를 펼치지 않아도 돼요.", "No need to open it.")),
+                tip("arrow.down.doc.fill", tr("파일을 끌어오면 저절로 열려요", "Drag a file near and it opens"), tr("보관함에 담기고, AirDrop으로도 보낼 수 있어요.", "Keep it on the shelf or AirDrop it.")),
+            ]),
+            rows(tr("펼친 노치에서", "In the open notch"), [
+                tip("text.viewfinder", tr("사진 속 글자를 복사해요", "Copy text out of pictures"), tr("보관함에 있는 사진의 왼쪽 아래 버튼.", "The button on any picture in the shelf.")),
+                tip("paintpalette.fill", tr("복사한 색을 보여 주고 바꿔 줘요", "See and convert copied colors"), "#FF6B7D ↔ rgb(255, 107, 125)"),
+                tip("equal.square.fill", tr("복사한 계산식의 답을 알려 줘요", "Copy a sum, get the answer"), "12,500 * 3 + 800"),
+                tip("timer", tr("타이머를 쓸어서 시간을 맞춰요", "Scroll on the timer to set it"), tr("분이나 초를 누르고 위아래로.", "Pick minutes or seconds first.")),
+                tip("video.fill", tr("회의에 바로 들어가요", "Join meetings in one click"), tr("Zoom, Meet, Teams 일정이 곧 시작하면 다음 일정 위젯을 누르세요.", "Click Next Event when a Zoom, Meet or Teams call is near.")),
             ]),
         ]
     }

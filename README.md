@@ -72,6 +72,18 @@ Want to see it again? **Settings › About › Welcome tour**.
 
 No notch? Teum draws a small one at the top of the screen.
 
+## Wait, it does that?
+
+- **Swipe the closed notch sideways** to change songs, or **⌥-click** it to play and pause.
+- **Copy text out of pictures.** Put a screenshot on the shelf and press the button on it. It's read on your Mac, never uploaded.
+- **Copy a sum** like `12,500 * 3 + 800` and the clipboard shows the answer.
+- **Copy a color** like `#FF6B7D` and see it, then copy it as `rgb()`.
+- **Switch input language or press Caps Lock** and the notch tells you which one you're in.
+- **Join Zoom, Meet and Teams calls** from the Next Event widget.
+- **Scroll on the timer** to set it, and see when it will end.
+
+They're all listed in **Settings › Hidden Gems**.
+
 ## Make it yours
 
 Click the gear in the open notch, or right-click the notch, for Settings. Drag widgets and tabs into the order you like, then pick the accent color, how bouncy it moves, the calendar, the widget background and the notch's edge.

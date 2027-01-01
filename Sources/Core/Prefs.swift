@@ -15,7 +15,7 @@ enum Prefs {
         case clock24, calendarMonth                         // 시계와 달력
         case mirrorFlip                                     // 거울
         case autoUpdate                                     // 앱
-        case clipboard, agendaAlert, earphones, screenshots // 클립보드와 알림
+        case clipboard, agendaAlert, earphones, screenshots, keyboard // 클립보드와 알림
         case stayFixed                                      // 디스플레이
 
         var defaultValue: Bool { ![.hoverToOpen, .keepAwake, .replaceHUD, .clock24, .calendarMonth].contains(self) }

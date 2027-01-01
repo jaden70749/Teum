@@ -88,6 +88,9 @@ final class Agenda {
         let title: String
         let start: Date
         let end: Date
+        var link: URL?          // 화상 회의 주소
+        // 시작 10분 전부터 끝날 때까지 바로 들어갈 수 있다
+        var joinLink: URL? { start.timeIntervalSinceNow <= 600 && end > Date() ? link : nil }
     }
 
     private let store = EKEventStore()
@@ -138,7 +141,7 @@ final class Agenda {
             .sorted { $0.startDate < $1.startDate }
             .prefix(6)
             .map { Item(id: "\($0.eventIdentifier ?? "")-\($0.startDate.timeIntervalSince1970)", title: $0.title ?? tr("제목 없는 일정", "Untitled event"),
-                        start: $0.startDate, end: $0.endDate) }
+                        start: $0.startDate, end: $0.endDate, link: Meeting.link(in: [$0.url?.absoluteString, $0.location, $0.notes])) }
         onChange?()
 
         // 10분 안에 시작하는 일정은 한 번만 알린다
@@ -159,12 +162,16 @@ final class Agenda {
 
     private static let clockFormat = DateFormatter()
 
-    static func when(_ item: Item) -> String {
+    static func clock(_ date: Date) -> String {
         clockFormat.locale = Prefs.locale
         clockFormat.dateFormat = Prefs[.clock24] ? "H:mm" : Prefs.isKorean ? "a h:mm" : "h:mm a"
+        return clockFormat.string(from: date)
+    }
+
+    static func when(_ item: Item) -> String {
         let calendar = Calendar.current
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: item.start)).day ?? 0
-        return phrase(secondsLeft: item.start.timeIntervalSinceNow, daysLater: days, clock: clockFormat.string(from: item.start))
+        return phrase(secondsLeft: item.start.timeIntervalSinceNow, daysLater: days, clock: clock(item.start))
     }
 }
 

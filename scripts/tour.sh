@@ -30,6 +30,19 @@ film() { # 이름 언어(1 한국어, 2 영어)
     sleep 1
     [ -s "$out/tour-$1.mov" ]
 }
+if [ "${1:-}" = check ]; then
+    defaults delete $id 2>/dev/null
+    defaults write $id language -int 1
+    defaults write $id imported -bool true
+    for try in 1 2 3; do        # 녹화 프로그램이 가끔 멈춘다
+        TEUM_FILL=1 TEUM_SCENE=gems TEUM_DELAY=2.5 TEUM_PICTURE="$PWD/docs/hero.png" build/Teum.app/Contents/MacOS/Teum &
+        sleep 1
+        limit 32 screencapture -v -V 20 "$out/gems.mov"
+        pkill -x Teum
+        sleep 1
+        [ -s "$out/gems.mov" ] && break
+    done
+fi
 # 버튼을 하나씩 눌러 본다
 defaults delete $id 2>/dev/null
 defaults write $id language -int 1

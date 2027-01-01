@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotKey = HotKey()
     private let levels = LevelMonitor()
     private let mediaKeys = MediaKeys()
+    private let keyboard = KeyboardWatcher()
+    private var lastPercent: Int?
 
     private var artworkWasOn = true
     private var timerStart = 0
@@ -161,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: 서로 이어 주기
 
     private func connect() {
+        keyboard.onChange = { [weak self] symbol, text in self?.notches.forEach { $0.flash(symbol, text) } }
         mirror.onChange = { [weak self] in self?.updatePages() }
         music.onChange = { [weak self] in self?.refresh() }
         music.onNewSong = { [weak self] in self?.peekSong() }
@@ -330,9 +333,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func checkPower() {
         guard let battery = Battery.read() else { return }
-        defer { wasPluggedIn = battery.isPluggedIn }
+        defer {
+            wasPluggedIn = battery.isPluggedIn
+            lastPercent = battery.percent
+        }
+        if Prefs[.power], let old = lastPercent, Self.isWorthTelling(from: old, to: battery.percent, isPluggedIn: battery.isPluggedIn) {
+            show(NotchView.Level(symbol: battery.isPluggedIn ? "battery.100.bolt" : "battery.25", value: CGFloat(battery.percent) / 100,
+                                 color: battery.isPluggedIn ? .systemGreen : .systemRed), seconds: 3)
+        }
         guard Prefs[.power], wasPluggedIn == false, battery.isPluggedIn else { return }
         show(NotchView.Level(symbol: "bolt.fill", value: CGFloat(battery.percent) / 100, color: .systemGreen), seconds: 2.4)
+    }
+
+    // 20%와 10%로 떨어질 때, 충전이 다 됐을 때
+    static func isWorthTelling(from old: Int, to new: Int, isPluggedIn: Bool) -> Bool {
+        isPluggedIn ? old < 100 && new == 100 : [20, 10].contains { old > $0 && new <= $0 }
     }
 
     private func peekSong() {
@@ -386,6 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func tick() {
         timer.check()
         checkPower()
+        keyboard.checkCapsLock()
         updateMediaKeys()
         if Prefs[.clipboard] { clips.check() }
         agenda.loadIfNeeded()

@@ -32,6 +32,26 @@ enum Demo {
                 app.closeAll()
             case "welcome": await tour(app)
             case "check": await check(app)
+            case "gems":
+                // 새로 생긴 작은 기능들을 차례로 보여 준다
+                func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+                app.clips.add("12,500 * 3 + 800")
+                app.notches.first?.flash("globe", "한")
+                await wait(2)
+                app.notches.first?.flash("capslock.fill", tr("켬", "On"))
+                await wait(2)
+                app.notches.first?.control(.next)
+                await wait(2)
+                if let shot = environment["TEUM_PICTURE"] { app.shelfStore.add([URL(fileURLWithPath: shot)]) }
+                app.notches.first?.show(.clipboard)
+                await wait(2.5)
+                app.notches.first?.show(.shelf)
+                await wait(2.5)
+                app.timer.toggle()
+                app.notches.first?.show(.timer)
+                await wait(2.5)
+                app.closeAll()
+                app.settings.show(section: .tips)
             case "earbuds":
                 var device = NotchView.Device(name: tr("민지의 AirPods Pro", "Mina's AirPods Pro"), symbol: "airpodspro", battery: nil)
                 app.notches.first?.show(device, seconds: 4.5)
@@ -100,6 +120,28 @@ enum Demo {
         let data = Data(report.utf8)
         expect("reads the lower earbud", Earbuds.battery(of: "Mina's AirPods Pro", in: data) == 87)
         expect("reads a single battery", Earbuds.battery(of: "Speaker", in: data) == 64)
+        func answer(_ text: String) -> String? { if case .sum(let value) = ClipKind(text) { return value } else { return nil } }
+        func color(_ text: String) -> String? { if case .color(_, let other) = ClipKind(text) { return other } else { return nil } }
+        expect("does sums", answer("12,500 * 3 + 800") == "38,300" && answer("(1+2)×3") == "9" && answer("10 / 4") == "2.5" && answer("-3+5") == "2")
+        expect("leaves dates, phones and nonsense alone", ["2027-01-01", "010-1234-5678", "1/2/2027", "1 / 0", "3 +", "((2)", "+821012345678", "1..2+3", "42", "C++"].allSatisfy { answer($0) == nil })
+        expect("converts colors", color("#FF6B7D") == "rgb(255, 107, 125)" && color("#fff") == "rgb(255, 255, 255)" && color("rgb(255, 107, 125)") == "#FF6B7D" && color("#12") == nil && color("rgb(1,2,300)") == nil)
+        if case .link(_, let name) = ClipKind("https://www.example.com/a") { expect("knows links", name == "example.com") } else { expect("knows links", false) }
+        expect("finds meetings", Meeting.link(in: [nil, "Room 2", "Join: https://us02web.zoom.us/j/123?pwd=ab now"])?.absoluteString == "https://us02web.zoom.us/j/123?pwd=ab"
+            && Meeting.link(in: ["<a href=\"https://meet.google.com/abc-defg-hij\">"]) != nil && Meeting.link(in: ["https://example.com"]) == nil)
+        expect("warns about the battery once", AppDelegate.isWorthTelling(from: 21, to: 20, isPluggedIn: false) && !AppDelegate.isWorthTelling(from: 20, to: 19, isPluggedIn: false)
+            && AppDelegate.isWorthTelling(from: 99, to: 100, isPluggedIn: true) && !AppDelegate.isWorthTelling(from: 100, to: 100, isPluggedIn: true))
+        expect("names input languages", KeyboardWatcher.name(for: "ko") == "한" && KeyboardWatcher.name(for: "en-US") == "A" && KeyboardWatcher.name(for: "fr") == "FR")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("teum-text.png")
+        let sheet = NSImage(size: NSSize(width: 900, height: 260), flipped: false) { area in
+            NSColor.white.setFill()
+            NSBezierPath(rect: area).fill()
+            ("Hello Teum 2027\n안녕하세요 노치" as NSString).draw(in: area.insetBy(dx: 30, dy: 30), withAttributes: [.font: NSFont.systemFont(ofSize: 64), .foregroundColor: NSColor.black])
+            return true
+        }
+        if let data = sheet.tiffRepresentation.flatMap({ NSBitmapImageRep(data: $0) })?.representation(using: .png, properties: [:]) { try? data.write(to: file) }
+        let words = await PictureText.read(file) ?? ""
+        expect("reads English in pictures", words.contains("Hello Teum 2027"))
+        expect("reads Korean in pictures: \(words.replacingOccurrences(of: "\n", with: " / "))", words.contains("안녕하세요"))
         expect("plays only the chosen app", MusicApps.choice(source: .spotify, last: "com.apple.Music", hasSpotify: true) == .spotify
             && MusicApps.choice(source: .automatic, last: "com.spotify.client", hasSpotify: true) == .spotify
             && MusicApps.choice(source: .automatic, last: "com.google.Chrome", hasSpotify: true) == .youtubeMusic)

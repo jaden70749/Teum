@@ -210,6 +210,10 @@ final class TimerPage: FlippedView {
         pomodoroButton.onColor = timer.phase == .rest ? .systemGreen : Style.accent
         hint.stringValue = !timer.isPomodoro ? tr("분이나 초를 누르고 −, +로 맞추세요", "Click min or sec, then use − and +")
             : (timer.phase == .rest ? tr("쉬는 시간", "Break") : tr("집중 시간", "Focus")) + tr(" · 오늘 \(timer.roundsToday)번 했어요", " · \(timer.roundsToday) done today")
+        if timer.isRunning && !timer.isPomodoro {
+            let clock = Agenda.clock(Date().addingTimeInterval(timer.remaining))
+            hint.stringValue = tr("\(clock)에 끝나요", "Ends at \(clock)")
+        }
         playButton.onColor = Style.accent
         playButton.needsDisplay = true
         playButton.setSymbol(timer.isRunning ? "pause.fill" : "play.fill")
@@ -242,10 +246,39 @@ final class ShelfItemView: Clickable, NSDraggingSource {
         addSubview(makeLabel(url.lastPathComponent, 10.5, .medium, Style.white(0.85),
                              frame: NSRect(x: 6, y: 84, width: 80, height: 16), align: .center))
         addSubview(removeButton)
+        addReadButton()
         loadThumbnail()
     }
 
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    // 사진이면 속에 있는 글자를 읽어서 복사하는 버튼을 붙인다
+    private var readButton: PillButton?
+
+    private func addReadButton() {
+        guard PictureText.canRead(url) else { return }
+        let button = PillButton(frame: NSRect(x: 4, y: 60, width: 22, height: 22), symbol: "text.viewfinder", size: 10.5, fillAlpha: 0.3,
+                                help: tr("사진 속 글자 복사", "Copy text from picture")) { [weak self] in self?.copyText() }
+        button.onColor = NSColor(white: 0.3, alpha: 1)
+        button.isOn = true
+        readButton = button
+        addSubview(button)
+    }
+
+    private func copyText() {
+        readButton?.setSymbol("ellipsis")
+        let url = self.url
+        Task { @MainActor [weak self] in
+            let text = await PictureText.read(url)
+            if let text = text {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+            self?.readButton?.setSymbol(text == nil ? "questionmark" : "checkmark")
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            self?.readButton?.setSymbol("text.viewfinder")
+        }
+    }
 
     private func loadThumbnail() {
         let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 64, height: 64), scale: 2,
@@ -259,6 +292,7 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         if removeButton.frame.contains(local) { return removeButton }
+        if let read = readButton, read.frame.contains(local) { return read }
         return super.hitTest(point)
     }
 
@@ -482,6 +516,26 @@ final class MemoPage: FlippedView, NSTextViewDelegate {
 
 // MARK: - 클립보드 화면
 
+// 복사한 색을 칠한 칸
+final class SwatchView: FlippedView {
+    private let color: NSColor
+
+    init(frame: NSRect, color: NSColor) {
+        self.color = color
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
+        color.setFill()
+        shape.fill()
+        Style.white(0.15).setStroke()
+        shape.stroke()
+    }
+}
+
 // 복사했던 글 하나. 누르면 다시 쓸 수 있다.
 final class ClipCard: Clickable {
     init(clip: ClipStore.Clip, action: @escaping () -> Void) {
@@ -501,6 +555,47 @@ final class ClipCard: Clickable {
         text.cell?.truncatesLastVisibleLine = true
         text.frame = NSRect(x: 13, y: 13, width: 126, height: 104)
         addSubview(text)
+        dress(ClipKind(clip.text), text)
+    }
+
+    private var extra: PillButton?
+
+    // 색이면 그 색을, 링크면 여는 버튼을, 계산식이면 답을 함께 보여 준다
+    private func dress(_ kind: ClipKind, _ text: NSTextField) {
+        func copy(_ words: String) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(words, forType: .string)
+        }
+        func add(_ symbol: String, _ help: String, _ action: @escaping () -> Void) {
+            let button = PillButton(frame: NSRect(x: 114, y: 92, width: 28, height: 28), symbol: symbol, size: 12, help: help, action: action)
+            extra = button
+            addSubview(button)
+        }
+        switch kind {
+        case .plain: return
+        case .color(let color, let other):
+            addSubview(SwatchView(frame: NSRect(x: 10, y: 10, width: 132, height: 70), color: color))
+            text.frame = NSRect(x: 13, y: 98, width: 96, height: 18)
+            text.maximumNumberOfLines = 1
+            add("arrow.left.arrow.right", tr("\(other)로 복사", "Copy as \(other)")) { copy(other) }
+        case .link(let url, let name):
+            addSubview(makeLabel(name, 13, .semibold, frame: NSRect(x: 12, y: 12, width: 128, height: 18)))
+            text.textColor = Style.white(0.5)
+            text.maximumNumberOfLines = 3
+            text.frame = NSRect(x: 13, y: 34, width: 126, height: 50)
+            add("arrow.up.right", tr("링크 열기", "Open link")) { NSWorkspace.shared.open(url) }
+        case .sum(let answer):
+            text.textColor = Style.white(0.5)
+            text.maximumNumberOfLines = 2
+            text.frame = NSRect(x: 13, y: 13, width: 126, height: 34)
+            addSubview(makeLabel("= " + answer, answer.count > 9 ? 14 : 20, .semibold, Style.accent, frame: NSRect(x: 12, y: 54, width: 130, height: 28)))
+            add("doc.on.doc", tr("답 복사", "Copy answer")) { copy(answer.filter { $0 != "," }) }
+        }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if let extra = extra, extra.frame.contains(convert(point, from: superview)) { return extra }
+        return super.hitTest(point)
     }
 
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }

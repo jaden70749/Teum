@@ -801,7 +801,9 @@ final class AgendaWidget: WidgetView {
             addSubview(row.title)
         }
         onTap = {
-            if context.agenda.isAllowed, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") {
+            if let link = context.agenda.next?.joinLink {
+                NSWorkspace.shared.open(link)
+            } else if context.agenda.isAllowed, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") {
                 NSWorkspace.shared.open(url)
             } else {
                 context.agenda.connect()
@@ -841,7 +843,9 @@ final class AgendaWidget: WidgetView {
             change(title, to: tr("눌러서 연결하기", "Click to connect"))
         } else if let next = agenda.next {
             change(when, to: Agenda.when(next))
-            change(title, to: next.title)
+            let canJoin = next.joinLink != nil
+            change(title, to: canJoin ? tr("참여 · ", "Join · ") + next.title : next.title)
+            title.textColor = canJoin ? .systemGreen : Style.white(0.6)
         } else {
             change(when, to: tr("일정 없음", "No events"))
             change(title, to: tr("푹 쉬어도 돼요", "Enjoy your day"))
