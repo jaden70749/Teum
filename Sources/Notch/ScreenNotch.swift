@@ -233,6 +233,24 @@ final class ScreenNotch: NSObject {
         }
     }
 
+    // MARK: 이어폰 연결 표시
+
+    private var deviceCount = 0
+
+    func show(_ device: NotchView.Device, seconds: Double) {
+        guard !notch.isOpen else { return }
+        deviceCount += 1
+        let count = deviceCount
+        notch.device = device
+        resizeClosed()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard let self = self, self.deviceCount == count else { return }
+            self.notch.device = nil
+            self.resizeClosed()
+        }
+    }
+
     // MARK: 클립보드
 
     // 고른 글을 복사하고, 권한이 있으면 쓰던 앱에 바로 붙여넣는다
@@ -396,6 +414,7 @@ final class ScreenNotch: NSObject {
         select(tab)
         app.closeAll(except: self)      // 한 번에 한 화면에서만 펼친다
         notch.peekText = nil
+        notch.device = nil
         memo.reload()
         updatePages()
         panel.setFrame(openFrame(), display: true)

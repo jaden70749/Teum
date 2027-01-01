@@ -108,6 +108,7 @@ final class LevelMonitor {
     var onBrightness: ((CGFloat) -> Void)?
     var onEarphones: ((String) -> Void)?
     private var hasChecked = false
+    private var changedAt = Date.distantPast         // 소리 나는 장치가 바뀐 때
     var display: UInt32 = 0
     private var timer: Timer?
     private var device: AudioObjectID?
@@ -147,9 +148,11 @@ final class LevelMonitor {
         if hasChecked, let new = nowDevice, new != device, Prefs[.earphones], let name = SystemVolume.bluetoothName(of: new) {
             onEarphones?(name)
         }
+        if hasChecked, nowDevice != device { changedAt = Date() }
         hasChecked = true
         // 이어폰을 꽂는 등 장치가 바뀐 것은 음량을 조절한 것이 아니다
-        guard let now = now, let old = volume, nowDevice == device else { return }
+        // 새 장치는 처음 1초 남짓 음량이 저절로 오르내리므로 그동안은 알리지 않는다
+        guard let now = now, let old = volume, nowDevice == device, Date().timeIntervalSince(changedAt) > 1.5 else { return }
         guard abs(now - old) > 0.004 || muted != isMuted else { return }
         onVolume?(now, muted)
     }

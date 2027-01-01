@@ -67,6 +67,7 @@ Want to see it again? **Settings › About › Welcome tour**.
 | **Mirror** | A quick look at yourself before a call |
 | **Clipboard** | Your last few copies, one click to use again |
 | **Notes** | A scratchpad. Off at first, turn it on in Settings › Layout |
+| **Headphones** | Their name and battery beside the notch when they connect |
 | **Brightness & volume** | Shown in the notch, and optionally instead of the Mac's own display |
 
 No notch? Teum draws a small one at the top of the screen.

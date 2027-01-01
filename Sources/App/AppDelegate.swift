@@ -244,8 +244,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func connectLevels() {
         levels.onVolume = { [weak self] value, muted in if Prefs[.hud] { self?.showVolume(value, muted: muted) } }
         levels.onBrightness = { [weak self] value in if Prefs[.hud] { self?.showBrightness(value) } }
-        levels.onEarphones = { [weak self] name in self?.announce(name + tr(" 연결됨", " connected"), symbol: Self.earphoneSymbol(name)) }
+        levels.onEarphones = { [weak self] name in self?.welcomeEarphones(name) }
         mediaKeys.onKey = { [weak self] key, isFine in self?.handle(key, isFine: isFine) ?? false }
+    }
+
+    // 이름부터 보여 주고, 배터리는 알게 되는 대로 채운다. 연결된 직후에는 맥도 아직 모를 때가 있다.
+    private func welcomeEarphones(_ name: String) {
+        var device = NotchView.Device(name: name, symbol: Self.earphoneSymbol(name), battery: nil)
+        notches.forEach { $0.show(device, seconds: 4.5) }
+        Task { @MainActor [weak self] in
+            for pause in [0.3, 0.9, 1.4] {
+                try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000))
+                guard let battery = await Earbuds.battery(of: name) else { continue }
+                device.battery = battery
+                self?.notches.forEach { $0.show(device, seconds: 3.2) }
+                return
+            }
+        }
     }
 
     private static func earphoneSymbol(_ name: String) -> String {

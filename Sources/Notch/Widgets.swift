@@ -213,7 +213,6 @@ final class MusicWidget: WidgetView {
     private let artist = makeLabel("", 12, .regular, Style.white(0.6), frame: .zero)
     private let wave = WaveView(frame: NSRect(x: 0, y: 0, width: 20, height: 16))
     private let player = FlippedView()
-    private let launcher = FlippedView(frame: NSRect(x: 0, y: 0, width: 262, height: 40))
     private let progress = Scrubber(frame: .zero)
     private let elapsed = makeLabel("", 10.5, .medium, Style.white(0.45), frame: NSRect(x: -2, y: 18, width: 80, height: 14))
     private let remaining = makeLabel("", 10.5, .medium, Style.white(0.45), frame: .zero, align: .right)
@@ -221,7 +220,6 @@ final class MusicWidget: WidgetView {
     private var playButton: PillButton!
     private var nextButton: PillButton!
     private var isArtSmall = false
-    private var launcherSource: Prefs.Source?
     private var badgeBundle: String?
 
     override init(kind: WidgetKind, context: WidgetContext) {
@@ -233,7 +231,9 @@ final class MusicWidget: WidgetView {
         backButton = PillButton(frame: NSRect(x: 0, y: 0, width: 36, height: 36), symbol: "backward.fill",
                                 size: 15, fillAlpha: 0, help: tr("이전 곡", "Previous")) { music.send(.previous) }
         playButton = PillButton(frame: NSRect(x: 0, y: 0, width: 40, height: 40), symbol: "play.fill",
-                                size: 23, fillAlpha: 0, help: tr("재생 또는 일시 정지", "Play or pause")) { music.send(.toggle) }
+                                size: 23, fillAlpha: 0, help: tr("재생 또는 일시 정지", "Play or pause")) {
+            if music.track == nil { MusicApps.start(music) } else { music.send(.toggle) }
+        }
         nextButton = PillButton(frame: NSRect(x: 0, y: 0, width: 36, height: 36), symbol: "forward.fill",
                                 size: 15, fillAlpha: 0, help: tr("다음 곡", "Next")) { music.send(.next) }
         let controls: [NSView] = [progress, elapsed, remaining, backButton, playButton, nextButton]
@@ -241,7 +241,7 @@ final class MusicWidget: WidgetView {
 
         badge.imageScaling = .scaleProportionallyUpOrDown
         art.onClick = { if let url = music.appURL { NSWorkspace.shared.open(url) } }
-        let views: [NSView] = [art, badge, title, artist, wave, player, launcher]
+        let views: [NSView] = [art, badge, title, artist, wave, player]
         views.forEach { addSubview($0) }
         ready()
     }
@@ -272,7 +272,6 @@ final class MusicWidget: WidgetView {
         // 재생 막대: 넓으면 양 끝에 시간을 나란히 둔다
         let left = large ? textX : edge
         player.frame = NSRect(x: left, y: large ? 68 : 74, width: width - left - edge, height: 68)
-        launcher.setFrameOrigin(NSPoint(x: left, y: large ? 86 : 92))
         let area = player.frame.width
         let clock: CGFloat = large ? 42 : 0
         elapsed.isHidden = !large
@@ -330,25 +329,6 @@ final class MusicWidget: WidgetView {
 
     private var smallArtFrame: NSRect { artFrame.insetBy(dx: artFrame.width * 0.06, dy: artFrame.width * 0.06) }
 
-    // 음악이 없을 때 보여 줄 열기 버튼. 설정에서 고른 앱에 맞춘다.
-    private func buildLauncher() {
-        guard launcherSource != Prefs.source else { return }
-        launcherSource = Prefs.source
-        launcher.subviews.forEach { $0.removeFromSuperview() }
-        func add(_ title: String, x: CGFloat, width: CGFloat, action: @escaping () -> Void) {
-            launcher.addSubview(PillButton(frame: NSRect(x: x, y: 2, width: width, height: 32), title: title, size: 12.5,
-                                           help: tr("\(title) 열기", "Open \(title)"), action: action))
-        }
-        switch Prefs.source {
-        case .automatic:
-            add("Spotify", x: 0, width: 88) { MusicApps.openSpotify() }
-            add("YouTube Music", x: 96, width: 124) { MusicApps.openYouTubeMusic() }
-        case .spotify: add("Spotify", x: 0, width: 120) { MusicApps.openSpotify() }
-        case .youtubeMusic: add("YouTube Music", x: 0, width: 150) { MusicApps.openYouTubeMusic() }
-        case .appleMusic: add("Apple Music", x: 0, width: 130) { MusicApps.openAppleMusic() }
-        }
-    }
-
     private static func format(_ seconds: Double) -> String {
         let whole = Int(max(seconds, 0))
         return whole >= 3600
@@ -359,14 +339,9 @@ final class MusicWidget: WidgetView {
     override func refresh() {
         let music = context.music
         let hasTrack = music.track != nil
-        buildLauncher()
-        Animate.show(player, hasTrack)
-        Animate.show(launcher, !hasTrack)
-        Animate.show(wave, hasTrack)
         Animate.show(badge, hasTrack && music.appURL != nil, scale: 0.6)
         change(title, to: music.track?.title ?? tr("재생 중인 음악 없음", "Nothing playing"))
-        let hint = Prefs.source == .automatic ? tr("어디서 들을까요?", "Where do you want to listen?") : tr("노래를 틀어 보세요", "Play a song")
-        change(artist, to: hasTrack ? (music.track?.artist ?? music.track?.app ?? "") : hint)
+        change(artist, to: hasTrack ? (music.track?.artist ?? music.track?.app ?? "") : tr("재생을 누르면 시작해요", "Press play to start"))
         if art.image !== music.artwork {
             Animate.crossfade(art, duration: 0.5)
             art.image = music.artwork
@@ -377,7 +352,14 @@ final class MusicWidget: WidgetView {
         wave.isMoving = music.isPlaying && hasTrack
         resizeArt(small: hasTrack && !music.isPlaying)
         setGlow(Prefs[.glow] && music.isPlaying && music.artwork != nil ? music.tint : nil)
-        guard hasTrack else { return }
+        guard hasTrack else {
+            // 음악이 없어도 모양은 그대로 둔다
+            playButton.setSymbol("play.fill")
+            progress.value = 0
+            elapsed.stringValue = "0:00"
+            remaining.stringValue = "-0:00"
+            return
+        }
 
         if badgeBundle != music.track?.bundle, let url = music.appURL {
             badgeBundle = music.track?.bundle
@@ -989,6 +971,22 @@ final class HomePage: FlippedView {
 
 @MainActor
 enum MusicApps {
+    // 아무것도 재생하고 있지 않을 때 재생 버튼을 누르면. 이어서 들을 것이 없으면 고른 앱이나 마지막에 듣던 앱을 연다.
+    static func start(_ music: MusicModel) {
+        music.send(.toggle)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard music.track == nil else { return }
+            let last = Prefs.store.string(forKey: "lastPlayer")
+            let source = Prefs.source != .automatic ? Prefs.source : [.spotify, .appleMusic, .youtubeMusic].first { last != nil && $0.matches(last) }
+            switch source {
+            case .spotify: openSpotify()
+            case .youtubeMusic: openYouTubeMusic()
+            default: openAppleMusic()
+            }
+        }
+    }
+
     static func openSpotify() {
         let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.spotify.client")
         if let url = app ?? URL(string: "https://open.spotify.com") { NSWorkspace.shared.open(url) }

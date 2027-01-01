@@ -561,7 +561,7 @@ final class SettingsWindowController: NSWindowController {
         [
             rows(tr("노치에 잠깐 보여 주기", "Show briefly in the notch"), [
                 toggle(.peek, tr("곡이 바뀌면 제목", "Song title when it changes")),
-                toggle(.earphones, tr("이어폰을 연결하면 이름", "Headphones when they connect")),
+                toggle(.earphones, tr("이어폰을 연결하면 이름과 배터리", "Headphones and battery when they connect")),
                 toggle(.power, tr("충전을 시작하면 배터리", "Battery when charging starts")),
                 toggle(.agendaAlert, tr("일정 10분 전에 알림", "Events 10 minutes ahead")),
             ]),

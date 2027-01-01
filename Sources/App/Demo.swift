@@ -9,7 +9,7 @@ enum Demo {
         let environment = ProcessInfo.processInfo.environment
         let scene = environment["TEUM_SCENE"] ?? ""
         let song = MediaSnapshot(title: "Afterglow", artist: "Teum Ensemble", duration: 214, position: 83, rate: 1, app: "Music", bundle: "com.apple.Music")
-        app.music.pretend(song, cover(), NSColor(srgbRed: 1, green: 0.52, blue: 0.5, alpha: 1))
+        if environment["TEUM_SILENT"] == nil { app.music.pretend(song, cover(), NSColor(srgbRed: 1, green: 0.52, blue: 0.5, alpha: 1)) }
         // 클립보드와 메모, 보관함에도 볼 것을 넣어 둔다
         if environment["TEUM_FILL"] != nil {
             for text in ["#FF6B7D", "https://github.com/jaden70749/Teum", "Meet at 3 PM, second floor"] { app.clips.add(text) }
@@ -32,7 +32,12 @@ enum Demo {
                 app.closeAll()
             case "welcome": await tour(app)
             case "check": await check(app)
-            case "glass": app.showWelcome()
+            case "earbuds":
+                var device = NotchView.Device(name: tr("민지의 AirPods Pro", "Mina's AirPods Pro"), symbol: "airpodspro", battery: nil)
+                app.notches.first?.show(device, seconds: 4.5)
+                try? await Task.sleep(nanoseconds: 1_300_000_000)
+                device.battery = 87
+                app.notches.first?.show(device, seconds: 3.2)
             case "timer": app.notches.first?.openTimer()
             case "tab": if let tab = NotchTab(rawValue: Int(parts.last ?? "") ?? 0) { app.notches.first?.show(tab) }
             case "settings": app.settings.show(section: .init(rawValue: Int(parts.last ?? "") ?? 0))
@@ -85,6 +90,15 @@ enum Demo {
         }
         let isOpen = { app.guideNotch?.isOpen == true }
         let next = { tr("다음", "Continue") }
+        let report = """
+        {"SPBluetoothDataType": [{"device_connected": [
+          {"Mina’s AirPods Pro": {"device_batteryLevelCase": "53%", "device_batteryLevelLeft": "100%", "device_batteryLevelRight": "87%"}},
+          {"Speaker": {"device_batteryLevelMain": "64%"}}, {"Mouse": {"device_minorType": "Mouse"}}]}]}
+        """
+        let data = Data(report.utf8)
+        expect("reads the lower earbud", Earbuds.battery(of: "Mina's AirPods Pro", in: data) == 87)
+        expect("reads a single battery", Earbuds.battery(of: "Speaker", in: data) == 64)
+        expect("knows when there is none", Earbuds.battery(of: "Mouse", in: data) == nil && Earbuds.battery(of: "Nobody", in: data) == nil)
         app.showWelcome()
         await wait(4.5)
         expect("the notch grows and says hello", app.welcome?.step == .hello && isOpen() && (app.guideNotch?.notch.openSize.height ?? 0) > 280)

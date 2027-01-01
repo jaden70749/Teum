@@ -180,6 +180,7 @@ final class NotchView: FlippedView {
     private let clip = FlippedView()        // 펼친 내용이 검은 판 밖으로 삐져나오지 않게 가둔다
     private let wingBox = GhostView()       // 접힌 노치 양옆
     private let levelBox = GhostView()      // 접힌 노치 양옆의 밝기·음량
+    private let deviceBox = GhostView()     // 접힌 노치 양옆의 이어폰 이름과 배터리
     private let peekBox = GhostView()       // 접힌 노치 아래의 글
 
     // 0(안 보임)에서 1(다 보임)까지 시간에 맞춰 오가는 값.
@@ -196,6 +197,7 @@ final class NotchView: FlippedView {
     }
     private var wingFade = Fade()
     private var levelFade = Fade()
+    private var deviceFade = Fade()
     private var peekFade = Fade()
     private var openLevelFade = Fade()
     private let wingIcon = makeIcon("timer", 13, Style.accent, frame: .zero)
@@ -222,7 +224,9 @@ final class NotchView: FlippedView {
         wingViews.forEach { wingBox.addSubview($0) }
         peekBox.addSubview(peekLabel)
         peekBox.addSubview(peekIcon)
-        for box in [wingBox, levelBox, peekBox] {
+        let deviceViews: [NSView] = [deviceIcon, deviceName, deviceText, deviceRing]
+        deviceViews.forEach { deviceBox.addSubview($0) }
+        for box in [wingBox, levelBox, deviceBox, peekBox] {
             box.isHidden = true
             addSubview(box)
         }
@@ -284,6 +288,41 @@ final class NotchView: FlippedView {
         content.addSubview(openLevelBack)
     }
 
+    // MARK: 이어폰 연결 표시
+    // 아래로 늘리지 않고 노치 양옆에만 나온다. 맥의 연결 알림은 메뉴 막대 아래에 떠서 서로 겹치지 않는다.
+
+    struct Device: Equatable {
+        var name: String
+        var symbol: String
+        var battery: Int?           // 연결된 직후에는 아직 모른다
+    }
+
+    private let deviceIcon = makeIcon("headphones", 15, .white, frame: .zero)
+    private let deviceName = makeLabel("", 12.5, .semibold, .white, frame: .zero)
+    private let deviceText = makeLabel("", 12.5, .semibold, .white, frame: .zero, align: .right)
+    private let deviceRing = BatteryRing(frame: NSRect(x: 0, y: 0, width: 17, height: 17))
+    private var deviceWidth: CGFloat = 0
+    private var nameWidth: CGFloat { min(textWidth(deviceName) + 6, 150) }
+
+    var device: Device? {
+        didSet {
+            if let device = device, device != oldValue {
+                deviceIcon.image = NSImage(systemSymbolName: device.symbol, accessibilityDescription: nil)
+                deviceName.stringValue = device.name
+                deviceText.stringValue = device.battery.map { "\($0)%" } ?? tr("연결됨", "Connected")
+                deviceRing.isHidden = device.battery == nil
+                if let battery = device.battery {
+                    if oldValue != nil { Animate.crossfade(deviceText, duration: 0.25) }
+                    Animate.pop(deviceRing)
+                    deviceRing.show(battery)
+                }
+                // 양쪽 너비는 같아야 노치가 가운데에 있다. 왼쪽은 아이콘과 이름, 오른쪽은 배터리.
+                deviceWidth = max(14 + 26 + nameWidth + 4, 90)
+            }
+            fadeIfNeeded()
+        }
+    }
+
     // 접힌 상태에서 노치 양옆에 표시할 내용
     struct Wings {
         var symbol = ""                  // 왼쪽 아이콘
@@ -298,6 +337,7 @@ final class NotchView: FlippedView {
     private var shownWidth: CGFloat = 40
     var wingWidth: CGFloat {
         if level != nil { return 88 }
+        if device != nil { return deviceWidth }
         guard let wings = wings else { return 0 }
         return max(wings.text?.count ?? 0, wings.leftText?.count ?? 0) > 2 ? 60 : 40
     }
@@ -371,15 +411,18 @@ final class NotchView: FlippedView {
     // 무엇이 보여야 하는지 정한다. 같은 자리를 쓰는 것끼리는 앞의 것이 거의 사라진 뒤에 다음 것이 나온다.
     private func aimFades() {
         let isClosed = !isOpen && openness < 0.15
-        levelFade.target = level != nil && isClosed && (wingFade.value < 0.35 || levelFade.value > 0) ? 1 : 0
-        wingFade.target = wings != nil && level == nil && isClosed && (levelFade.value < 0.35 || wingFade.value > 0) ? 1 : 0
+        func canShow(_ fade: Fade, after others: [Fade]) -> Bool { isClosed && (fade.value > 0 || others.allSatisfy { $0.value < 0.35 }) }
+        levelFade.target = level != nil && canShow(levelFade, after: [deviceFade, wingFade]) ? 1 : 0
+        deviceFade.target = device != nil && level == nil && canShow(deviceFade, after: [levelFade, wingFade]) ? 1 : 0
+        wingFade.target = wings != nil && level == nil && device == nil && canShow(wingFade, after: [levelFade, deviceFade]) ? 1 : 0
         peekFade.target = peekText != nil && isClosed ? 1 : 0
         openLevelFade.target = level != nil && isOpen ? 1 : 0
     }
     private var isFading: Bool {
         // 앞의 것이 사라지기를 기다리는 중이면 아직 끝난 것이 아니다
-        let isWaiting = !isOpen && ((level != nil && levelFade.target == 0) || (level == nil && wings != nil && wingFade.target == 0))
-        return isWaiting || !(levelFade.isDone && wingFade.isDone && peekFade.isDone && openLevelFade.isDone)
+        let next: Fade? = level != nil ? levelFade : device != nil ? deviceFade : wings != nil ? wingFade : nil
+        let isWaiting = !isOpen && next?.target == 0
+        return isWaiting || !(levelFade.isDone && deviceFade.isDone && wingFade.isDone && peekFade.isDone && openLevelFade.isDone)
     }
     private func fadeIfNeeded() {
         aimFades()
@@ -420,6 +463,7 @@ final class NotchView: FlippedView {
         aimFades()
         let out: CGFloat = isOpen ? 0.12 : 0.3          // 펼칠 때는 새 내용에 자리를 빨리 비켜 준다
         levelFade.step(elapsed, out: out)
+        deviceFade.step(elapsed, out: out)
         wingFade.step(elapsed, out: out)
         peekFade.step(elapsed, out: out)
         openLevelFade.step(elapsed, out: 0.25)
@@ -446,10 +490,11 @@ final class NotchView: FlippedView {
     }
 
     private func placeWings() {
-        for box in [wingBox, levelBox, peekBox] where box.frame.size != bounds.size { box.frame = bounds }
-        if wings != nil && level == nil { shownWidth = wingWidth }
+        for box in [wingBox, levelBox, deviceBox, peekBox] where box.frame.size != bounds.size { box.frame = bounds }
+        if wings != nil && level == nil && device == nil { shownWidth = wingWidth }
         setAlpha(wingBox, wingFade.alpha * room(for: shownWidth))
         setAlpha(levelBox, levelFade.alpha * room(for: 88))
+        setAlpha(deviceBox, deviceFade.alpha * room(for: max(deviceWidth, 1)))
         let showsArt = shownWings.music != nil
         let showsText = shownWings.text != nil
         wingIcon.isHidden = showsArt || shownWings.symbol.isEmpty
@@ -469,6 +514,11 @@ final class NotchView: FlippedView {
         wingWave.setFrameOrigin(NSPoint(x: right - 20, y: middle - 8))
         center(wingLeftText, x: left - 2, width: shownWidth - edge + 2, at: middle)
         center(wingText, x: right - shownWidth + edge, width: shownWidth - edge + 2, at: middle)
+
+        deviceIcon.frame = NSRect(x: left - 2, y: middle - 10, width: 24, height: 20)
+        center(deviceName, x: left + 25, width: nameWidth, at: middle)
+        deviceRing.setFrameOrigin(NSPoint(x: right - 17, y: middle - 8.5))
+        center(deviceText, x: right - (deviceRing.isHidden ? 78 : 101), width: 80, at: middle)
 
         closedLevel.icon.frame = NSRect(x: left, y: middle - 9, width: 24, height: 18)
         closedLevel.text.isHidden = !Prefs[.hudPercent]

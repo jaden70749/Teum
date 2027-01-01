@@ -215,6 +215,7 @@ final class MusicModel {
                 guard Prefs[.music] else { return }
                 let snapshot = Prefs.source.matches(snapshot?.bundle) ? snapshot : nil
                 self.track = snapshot
+                if let bundle = snapshot?.bundle { Prefs.store.set(bundle, forKey: "lastPlayer") }
                 self.measuredAt = Date()
                 self.updateArtwork()
                 self.onChange?()
