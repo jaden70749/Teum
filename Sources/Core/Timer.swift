@@ -106,7 +106,7 @@ final class TimerModel {
 
     // 방금 시작한 단계를 알려 주는 글
     var roundMessage: String {
-        phase == .rest ? tr("집중 끝! \(Int(duration / 60))분 쉬어요", "Focus done! Take a \(Int(duration / 60)) min break") : tr("다시 집중할 시간이에요", "Time to focus again")
+        phase == .rest ? tr("집중 끝! \(Int(duration / 60))분 휴식", "Focus done! Take a \(Int(duration / 60)) min break") : tr("다시 집중할 시간", "Time to focus again")
     }
 }
 

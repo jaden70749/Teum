@@ -72,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func welcomeEnded(_ old: WelcomeController) { if welcome === old { welcome = nil } }
 
-    func greet() { announce(tr("준비됐어요", "Ready when you are"), symbol: "sparkles") }
+    func greet() { announce(tr("준비 완료", "Ready when you are"), symbol: "sparkles") }
 
     // 이미 켜져 있는 앱의 아이콘을 다시 누르면 설정 창을 연다
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -171,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shelfStore.onChange = { [weak self] in self?.refresh() }
         screenshots.onShot = { [weak self] file in
             self?.shelfStore.add([file])
-            self?.announce(tr("스크린샷을 보관함에 담았어요", "Screenshot added to the shelf"), symbol: "camera.viewfinder")
+            self?.announce(tr("스크린샷 보관함에 저장됨", "Screenshot added to the shelf"), symbol: "camera.viewfinder")
         }
         HotKey.onPress = { [weak self] in
             guard let self = self else { return }
@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         connectLevels()
         updater.onChange = { [weak self] in self?.settings.showUpdate() }
-        updater.onFound = { [weak self] in self?.announce(tr("새 버전이 있어요 · 설정에서 업데이트하세요", "New version found · update in Settings")) }
+        updater.onFound = { [weak self] in self?.announce(tr("새 버전 있음 · 설정에서 업데이트", "New version found · update in Settings")) }
 
         // 다른 곳을 클릭하거나 Esc를 누르면 접는다
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
@@ -371,7 +371,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if Prefs[.keepAwake], awakeActivity == nil {
             awakeActivity = ProcessInfo.processInfo.beginActivity(
-                options: [.userInitiated, .idleDisplaySleepDisabled], reason: tr("맥이 잠들지 않게 하기를 켰습니다", "Keep Awake is on"))
+                options: [.userInitiated, .idleDisplaySleepDisabled], reason: tr("잠들지 않기 켜짐", "Keep Awake is on"))
         } else if !Prefs[.keepAwake], let activity = awakeActivity {
             ProcessInfo.processInfo.endActivity(activity)
             awakeActivity = nil

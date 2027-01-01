@@ -41,7 +41,7 @@ final class TimeDial: FlippedView {
         ring.thickness = thickness
         let views: [NSView] = [ring, digits]
         views.forEach { addSubview($0) }
-        toolTip = tr("분이나 초를 누른 다음 −, +로 바꾸세요", "Click minutes or seconds, then use − and +")
+        toolTip = tr("분이나 초를 고르고 −, +로 조절", "Click minutes or seconds, then use − and +")
     }
 
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
@@ -193,7 +193,7 @@ final class TimerPage: FlippedView {
         for (index, step) in [-1, 1].enumerated() {
             let button = PillButton(frame: NSRect(x: 430 + CGFloat(index) * 54, y: 88, width: 46, height: 46),
                                     symbol: step < 0 ? "minus" : "plus", size: 16,
-                                    help: step < 0 ? tr("줄이기 (꾹 누르면 빨라져요)", "Decrease (hold to speed up)") : tr("늘리기 (꾹 누르면 빨라져요)", "Increase (hold to speed up)")) { [weak self] in
+                                    help: step < 0 ? tr("줄이기 (길게 누르면 빠르게)", "Decrease (hold to speed up)") : tr("늘리기 (길게 누르면 빠르게)", "Increase (hold to speed up)")) { [weak self] in
                 self?.timer.adjust(step)
                 self?.onChange?()
             }
@@ -208,11 +208,11 @@ final class TimerPage: FlippedView {
         dial.refresh()
         pomodoroButton.isOn = timer.isPomodoro
         pomodoroButton.onColor = timer.phase == .rest ? .systemGreen : Style.accent
-        hint.stringValue = !timer.isPomodoro ? tr("분이나 초를 누르고 −, +로 맞추세요", "Click min or sec, then use − and +")
-            : (timer.phase == .rest ? tr("쉬는 시간", "Break") : tr("집중 시간", "Focus")) + tr(" · 오늘 \(timer.roundsToday)번 했어요", " · \(timer.roundsToday) done today")
+        hint.stringValue = !timer.isPomodoro ? ""
+            : (timer.phase == .rest ? tr("쉬는 시간", "Break") : tr("집중 시간", "Focus")) + tr(" · 오늘 \(timer.roundsToday)번 완료", " · \(timer.roundsToday) done today")
         if timer.isRunning && !timer.isPomodoro {
             let clock = Agenda.clock(Date().addingTimeInterval(timer.remaining))
-            hint.stringValue = tr("\(clock)에 끝나요", "Ends at \(clock)")
+            hint.stringValue = tr("\(clock) 종료", "Ends at \(clock)")
         }
         playButton.onColor = Style.accent
         playButton.needsDisplay = true
@@ -347,7 +347,7 @@ final class ShelfPage: FlippedView {
     private let strip = FlippedView(frame: NSRect(x: 0, y: 0, width: 492, height: 130))
     private let emptyIcon = makeIcon("tray.and.arrow.down.fill", 26, Style.white(0.45),
                                      frame: NSRect(x: 204, y: 36, width: 100, height: 40))
-    private let emptyText = makeLabel(tr("파일을 여기로 끌어다 놓으세요", "Drop files here"), 13, .medium, Style.white(0.55),
+    private let emptyText = makeLabel(tr("여기로 파일 드래그", "Drop files here"), 13, .medium, Style.white(0.55),
                                       frame: NSRect(x: 104, y: 84, width: 300, height: 20), align: .center)
 
     init(frame: NSRect, store: ShelfStore) {
@@ -363,7 +363,7 @@ final class ShelfPage: FlippedView {
             PillButton(frame: NSRect(x: 0, y: 0, width: 60, height: 60), symbol: "dot.radiowaves.up.forward",
                        size: 20, help: tr("AirDrop으로 보내기", "Send with AirDrop")) { [weak self] in self?.airDrop() },
             PillButton(frame: NSRect(x: 0, y: 0, width: 60, height: 60), symbol: "trash.fill",
-                       size: 17, help: tr("보관함 비우기 (원본은 그대로예요)", "Empty the shelf (originals stay)")) { [weak self] in
+                       size: 17, help: tr("보관함 비우기 (원본 유지)", "Empty the shelf (originals stay)")) { [weak self] in
                 self?.store.clear()
             },
         ]
@@ -457,7 +457,7 @@ final class ShelfPage: FlippedView {
 
 final class MemoPage: FlippedView, NSTextViewDelegate {
     private let textView: NSTextView
-    private let placeholder = makeLabel(tr("떠오르는 걸 적어 두세요. 자동으로 저장돼요.", "Write anything down. It saves automatically."), 14, .regular, Style.white(0.35),
+    private let placeholder = makeLabel(tr("메모 입력", "Write anything down. It saves automatically."), 14, .regular, Style.white(0.35),
                                         frame: NSRect(x: 19, y: 13, width: 480, height: 20))
 
     override init(frame: NSRect) {
@@ -607,7 +607,7 @@ final class ClipPage: FlippedView {
     private let scroll = NSScrollView(frame: .zero)
     private let strip = FlippedView(frame: .zero)
     private let emptyIcon = makeIcon("doc.on.clipboard", 24, Style.white(0.4), frame: .zero)
-    private let emptyText = makeLabel(tr("⌘C로 복사한 글이 여기에 모여요", "Text you copy with ⌘C collects here"), 13, .medium, Style.white(0.55), frame: .zero, align: .center)
+    private let emptyText = makeLabel(tr("복사한 항목 없음", "Text you copy with ⌘C collects here"), 13, .medium, Style.white(0.55), frame: .zero, align: .center)
     private var clearButton: PillButton!
     private var shown: [ClipStore.Clip] = []
     private var cards: [(clip: ClipStore.Clip, view: ClipCard)] = []

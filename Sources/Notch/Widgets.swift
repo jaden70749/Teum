@@ -341,7 +341,7 @@ final class MusicWidget: WidgetView {
         let hasTrack = music.track != nil
         Animate.show(badge, hasTrack && music.appURL != nil, scale: 0.6)
         change(title, to: music.track?.title ?? tr("재생 중인 음악 없음", "Nothing playing"))
-        change(artist, to: hasTrack ? (music.track?.artist ?? music.track?.app ?? "") : tr("재생을 누르면 시작해요", "Press play to start"))
+        change(artist, to: hasTrack ? (music.track?.artist ?? music.track?.app ?? "") : Prefs.source == .automatic ? tr("음악", "Music") : Prefs.source.name)
         if art.image !== music.artwork {
             Animate.crossfade(art, duration: 0.5)
             art.image = music.artwork
@@ -421,7 +421,7 @@ final class CalendarWidget: WidgetView {
         turning.isHidden = true
         sheet.page = CalendarSheet.Page(day: CalendarDay(Date()), mode: mode, isPaper: isPaper)
         needsDisplay = true
-        toolTip = isWide ? nil : tr("누르면 하루와 한 달이 바뀌어요", "Click to switch between day and month")
+        toolTip = isWide ? nil : tr("하루/한 달 전환", "Click to switch between day and month")
     }
 
     private var mode: CalendarSheet.Mode { isWide ? .both : Prefs[.calendarMonth] ? .month : .day }
@@ -708,9 +708,9 @@ final class TimerWidget: WidgetView {
         dial = TimeDial(timer: context.timer, thickness: 5)
         super.init(kind: kind, context: context)
         let actions: [(symbol: String, help: String, run: () -> Void)] = [
-            ("minus", tr("줄이기 (꾹 누르면 빨라져요)", "Decrease (hold to speed up)"), { context.timer.adjust(-1) }),
+            ("minus", tr("줄이기 (길게 누르면 빠르게)", "Decrease (hold to speed up)"), { context.timer.adjust(-1) }),
             ("play.fill", tr("시작 또는 일시 정지", "Start or pause"), { context.timer.toggle() }),
-            ("plus", tr("늘리기 (꾹 누르면 빨라져요)", "Increase (hold to speed up)"), { context.timer.adjust(1) }),
+            ("plus", tr("늘리기 (길게 누르면 빠르게)", "Increase (hold to speed up)"), { context.timer.adjust(1) }),
         ]
         for (index, action) in actions.enumerated() {
             let size: CGFloat = index == 1 ? 34 : 28
@@ -848,7 +848,7 @@ final class AgendaWidget: WidgetView {
             title.textColor = canJoin ? .systemGreen : Style.white(0.6)
         } else {
             change(when, to: tr("일정 없음", "No events"))
-            change(title, to: tr("푹 쉬어도 돼요", "Enjoy your day"))
+            change(title, to: tr("이틀 동안 비어 있음", "Enjoy your day"))
         }
     }
 }
@@ -874,7 +874,7 @@ final class ClipWidget: WidgetView {
 
     override func refresh() {
         let last = context.clips.clips.first?.text
-        let words = last.map { String($0.prefix(200)) } ?? tr("복사한 글이 여기에 보여요", "Copied text shows here")
+        let words = last.map { String($0.prefix(200)) } ?? tr("복사한 항목 없음", "Copied text shows here")
         guard words != text.stringValue else { return }
         change(text, to: words)
         text.textColor = last == nil ? Style.white(0.4) : Style.white(0.9)

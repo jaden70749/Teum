@@ -192,7 +192,7 @@ final class WidgetEditor: FlippedView {
     private var board: NSRect { NSRect(x: 0, y: 0, width: 440, height: blockHeight + Self.inset * 2) }
     private var blocks: [EditorBlock] = []
     private var cells: [(kind: WidgetKind, view: GalleryCell)] = []
-    private let emptyLabel = makeLabel(tr("아래에서 위젯을 골라 넣으세요", "Pick widgets below to add them"), 12, .medium, Style.white(0.5),
+    private let emptyLabel = makeLabel(tr("위젯 없음", "Pick widgets below to add them"), 12, .medium, Style.white(0.5),
                                        frame: NSRect(x: 40, y: 55, width: 360, height: 17), align: .center)
     private var grabOffset: CGFloat = 0
 
@@ -345,7 +345,7 @@ final class TabBlock: FlippedView {
         icon = makeIcon(tab.symbol, 14, .white, frame: NSRect(x: 0, y: 0, width: 46, height: 30))
         super.init(frame: NSRect(x: 0, y: 0, width: 46, height: 30))
         addSubview(icon)
-        toolTip = tab == .home ? tr("홈은 언제나 맨 앞에 있어요", "Home always comes first") : tr("\(tab.title) · 누르면 켜고 끄고, 끌면 순서가 바뀌어요", "\(tab.title) · click to turn on or off, drag to reorder")
+        toolTip = tab == .home ? tr("홈은 항상 맨 앞", "Home always comes first") : tr("\(tab.title) · 클릭으로 켜고 끄기, 드래그로 순서 변경", "\(tab.title) · click to turn on or off, drag to reorder")
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(tab.title)

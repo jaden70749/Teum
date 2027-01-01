@@ -13,17 +13,17 @@ fail() { say "$1" "$2" >&2; exit 1; }
 
 # 중간에 끊겨서 반만 받아진 스크립트가 실행되지 않도록 함수로 감싼다
 main() {
-    [ "$(uname)" = "Darwin" ] || fail "맥에서만 쓸 수 있어요." "Teum only runs on macOS."
-    [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 12 ] || fail "macOS 12 이상이 필요해요." "Teum needs macOS 12 or later."
+    [ "$(uname)" = "Darwin" ] || fail "맥 전용 앱" "Teum only runs on macOS."
+    [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 12 ] || fail "macOS 12 이상 필요" "Teum needs macOS 12 or later."
 
     temp=$(mktemp -d)
     trap 'rm -rf "$temp"' EXIT
     say "Teum을 받는 중…" "Downloading Teum…"
-    curl -fsSL "$base/Teum.zip" -o "$temp/Teum.zip" || fail "받지 못했어요. 인터넷 연결을 확인해 주세요." "Download failed. Check your connection."
-    curl -fsSL "$base/Teum.zip.sha256" -o "$temp/Teum.zip.sha256" || fail "확인용 파일을 받지 못했어요." "Could not download the checksum."
-    (cd "$temp" && shasum -a 256 -c Teum.zip.sha256 >/dev/null 2>&1) || fail "받은 파일이 온전하지 않아요. 다시 해 주세요." "The download is damaged. Please try again."
+    curl -fsSL "$base/Teum.zip" -o "$temp/Teum.zip" || fail "다운로드 실패. 인터넷 연결 확인 필요" "Download failed. Check your connection."
+    curl -fsSL "$base/Teum.zip.sha256" -o "$temp/Teum.zip.sha256" || fail "확인용 파일 다운로드 실패" "Could not download the checksum."
+    (cd "$temp" && shasum -a 256 -c Teum.zip.sha256 >/dev/null 2>&1) || fail "받은 파일 손상. 다시 시도 필요" "The download is damaged. Please try again."
     ditto -x -k "$temp/Teum.zip" "$temp"
-    codesign --verify --strict "$temp/Teum.app" || fail "앱이 온전하지 않아요." "The app is damaged."
+    codesign --verify --strict "$temp/Teum.app" || fail "앱 손상" "The app is damaged."
 
     folder="/Applications"
     [ -w "$folder" ] || folder="$HOME/Applications"
@@ -38,7 +38,7 @@ main() {
     if [ -n "$updating" ]; then tccutil reset Accessibility "$id" >/dev/null 2>&1 || true; fi
     open "$folder/Teum.app"
 
-    say "다 됐어요! $folder/Teum.app" "Done! $folder/Teum.app"
-    say "노치를 누르면 펼쳐져요. 설정은 펼친 노치의 톱니바퀴예요." "Click the notch to open it. Settings is the gear inside."
+    say "설치 완료: $folder/Teum.app" "Done! $folder/Teum.app"
+    say "노치 클릭으로 펼치기, 설정은 톱니바퀴" "Click the notch to open it. Settings is the gear inside."
 }
 main

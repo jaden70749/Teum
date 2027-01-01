@@ -88,8 +88,8 @@ final class Mirror {
         case .off: return tr("눌러서 켜기", "Click to start")
         case .starting: return tr("카메라를 켜는 중…", "Starting camera…")
         case .on: return ""
-        case .denied: return tr("카메라 권한이 필요해요", "Camera access is needed")
-        case .missing: return tr("카메라를 찾지 못했어요", "No camera found")
+        case .denied: return tr("카메라 권한 필요", "Camera access is needed")
+        case .missing: return tr("카메라 없음", "No camera found")
         }
     }
 }

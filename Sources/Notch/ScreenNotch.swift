@@ -266,7 +266,7 @@ final class ScreenNotch: NSObject {
         app.clips.use(clip)
         haptic(.levelChange)
         close()
-        guard MediaKeys.askPermission(prompt: false) else { return announce(tr("복사했어요 · ⌘V로 붙여넣으세요", "Copied · press ⌘V to paste"), symbol: "doc.on.clipboard") }
+        guard MediaKeys.askPermission(prompt: false) else { return announce(tr("복사됨 · ⌘V로 붙여넣기", "Copied · press ⌘V to paste"), symbol: "doc.on.clipboard") }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 180_000_000)
             ClipStore.pressPaste()

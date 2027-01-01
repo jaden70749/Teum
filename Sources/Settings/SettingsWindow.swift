@@ -303,7 +303,7 @@ final class SettingsWindowController: NSWindowController {
                                   control: picker(HotKey.Choice.allCases.map { $0.name }, selected: { Prefs.hotKey.rawValue }) {
                                       Prefs.hotKey = HotKey.Choice(rawValue: $0) ?? .none
                                   }),
-                toggle(.gestures, tr("두 손가락으로 쓸어서 조작하기", "Two-finger swipes"), tr("아래로 쓸면 펼치고, 옆으로 쓸면 탭이 바뀝니다.", "Swipe down to open, sideways to change tabs.")),
+                toggle(.gestures, tr("두 손가락으로 쓸어서 조작하기", "Two-finger swipes"), tr("아래로 펼치기, 옆으로 탭 변경", "Swipe down to open, sideways to change tabs.")),
                 toggle(.haptics, tr("트랙패드 진동", "Trackpad haptics")),
             ]),
             rows(nil, [toggle(.keepAwake, tr("맥이 잠들지 않게 하기", "Keep this Mac awake"))]),
@@ -323,7 +323,7 @@ final class SettingsWindowController: NSWindowController {
                     Prefs.displayMode = mode
                     self?.showDisplays()
                 }),
-                toggle(.stayFixed, tr("화면을 넘겨도 제자리에 두기", "Stay in place between spaces"), tr("전체 화면 앱으로 넘길 때 노치가 밀려 나가지 않습니다.", "The notch won't slide away with full-screen apps.")),
+                toggle(.stayFixed, tr("화면을 넘겨도 제자리에 두기", "Stay in place between spaces"), tr("전체 화면 앱에서도 노치 고정", "The notch won't slide away with full-screen apps.")),
             ]),
             Block(title: tr("연결된 화면", "Connected screens"), view: displayList),
         ]
@@ -376,8 +376,8 @@ final class SettingsWindowController: NSWindowController {
             self?.onChange?()
         }
         return [
-            Block(title: tr("위쪽 탭", "Tabs"), hint: tr("누르면 켜고 끄고, 끌면 순서가 바뀝니다.", "Click to turn on or off, drag to reorder."), view: tabEditor),
-            Block(title: tr("홈 화면 위젯", "Home widgets"), hint: tr("아래에서 골라 넣고, 끌어서 순서를 바꿉니다.", "Add from below, drag to reorder."), view: editor, gap: 26),
+            Block(title: tr("위쪽 탭", "Tabs"), hint: tr("클릭으로 켜고 끄기, 드래그로 순서 변경", "Click to turn on or off, drag to reorder."), view: tabEditor),
+            Block(title: tr("홈 화면 위젯", "Home widgets"), hint: tr("아래에서 추가, 드래그로 순서 변경", "Add from below, drag to reorder."), view: editor, gap: 26),
             rows(tr("노치 양옆", "Beside the notch"), [
                 SettingsGroup.Row(title: tr("접었을 때 왼쪽", "Left when closed"), note: nil,
                                   control: picker(names, selected: { Prefs.idleLeft.rawValue }) {
@@ -474,7 +474,7 @@ final class SettingsWindowController: NSWindowController {
                 toggle(.liveMusic, tr("접힌 노치에 앨범과 막대 표시", "Show in the closed notch")),
             ]),
             rows(tr("앨범", "Album"), [
-                toggle(.artwork, tr("앨범 사진 찾기", "Find album art"), tr("곡 제목과 가수를 Apple 음악 검색에 보냅니다.", "Sends the title and artist to Apple's music search.")),
+                toggle(.artwork, tr("앨범 사진 찾기", "Find album art"), tr("곡 제목과 가수를 Apple 음악 검색으로 전송", "Sends the title and artist to Apple's music search.")),
                 toggle(.glow, tr("앨범 색으로 배경 물들이기", "Tint the background with album colors")),
             ]),
             bars,
@@ -482,8 +482,8 @@ final class SettingsWindowController: NSWindowController {
     }
 
     private func levelsPage() -> [Block] {
-        var hide = [toggle(.replaceHUD, tr("맥 기본 표시 숨기기", "Hide the Mac's own display"), tr("손쉬운 사용 권한이 필요합니다.", "Needs Accessibility access."))]
-        hide.append(SettingsGroup.Row(title: tr("손쉬운 사용 권한", "Accessibility access"), note: tr("목록에서 Teum을 켜 주세요.", "Turn on Teum in the list."),
+        var hide = [toggle(.replaceHUD, tr("맥 기본 표시 숨기기", "Hide the Mac's own display"), tr("손쉬운 사용 권한 필요", "Needs Accessibility access."))]
+        hide.append(SettingsGroup.Row(title: tr("손쉬운 사용 권한", "Accessibility access"), note: tr("목록에서 Teum 켜기", "Turn on Teum in the list."),
                                       control: button(tr("설정 열기", "Open Settings")) {
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
                 NSWorkspace.shared.open(url)
@@ -548,11 +548,11 @@ final class SettingsWindowController: NSWindowController {
             ]),
             rows(tr("보관함", "Shelf"), [
                 toggle(.screenshots, tr("스크린샷을 찍으면 담기", "Add new screenshots")),
-                toggle(.removeAfterDrag, tr("꺼낸 파일은 목록에서 빼기", "Remove files after dragging them out"), tr("원본 파일은 언제나 그대로 있습니다.", "Original files always stay where they are.")),
+                toggle(.removeAfterDrag, tr("꺼낸 파일은 목록에서 빼기", "Remove files after dragging them out"), tr("원본 파일은 그대로 유지", "Original files always stay where they are.")),
             ]),
             rows(tr("메모와 클립보드", "Notes and clipboard"), [
                 slider(.memoSize, tr("메모 글자 크기", "Notes text size")),
-                toggle(.clipboard, tr("클립보드 기록하기", "Keep clipboard history"), tr("앱을 끄면 지워지고, 암호 앱에서 복사한 것은 남기지 않습니다.", "Cleared when you quit. Password apps are skipped.")),
+                toggle(.clipboard, tr("클립보드 기록하기", "Keep clipboard history"), tr("앱 종료 시 삭제, 암호 앱에서 복사한 내용 제외", "Cleared when you quit. Password apps are skipped.")),
             ]),
             rows(tr("거울", "Mirror"), [toggle(.mirrorFlip, tr("거울처럼 좌우 뒤집기", "Flip like a real mirror"))]),
         ]
@@ -568,7 +568,7 @@ final class SettingsWindowController: NSWindowController {
                 toggle(.agendaAlert, tr("일정 10분 전에 알림", "Events 10 minutes ahead")),
             ]),
             rows(tr("일정", "Events"), [
-                SettingsGroup.Row(title: tr("맥 캘린더", "Mac calendar"), note: tr("일정을 읽기만 하고, 바꾸거나 보내지 않습니다.", "Only reads your events. Nothing is changed or sent."),
+                SettingsGroup.Row(title: tr("맥 캘린더", "Mac calendar"), note: tr("읽기 전용, 외부 전송 없음", "Only reads your events. Nothing is changed or sent."),
                                   control: button(tr("연결…", "Connect…")) { [weak self] in self?.context.agenda.connect() }),
             ]),
         ]
@@ -581,16 +581,16 @@ final class SettingsWindowController: NSWindowController {
         }
         return [
             rows(tr("접힌 노치에서", "On the closed notch"), [
-                tip("hand.draw.fill", tr("옆으로 쓸면 곡이 넘어가요", "Swipe sideways to change songs"), tr("왼쪽은 다음 곡, 오른쪽은 이전 곡.", "Left for next, right for previous.")),
-                tip("playpause.fill", tr("⌥를 누른 채 누르면 재생하고 멈춰요", "⌥-click to play or pause"), tr("노치를 펼치지 않아도 돼요.", "No need to open it.")),
-                tip("arrow.down.doc.fill", tr("파일을 끌어오면 저절로 열려요", "Drag a file near and it opens"), tr("보관함에 담기고, AirDrop으로도 보낼 수 있어요.", "Keep it on the shelf or AirDrop it.")),
+                tip("hand.draw.fill", tr("옆으로 쓸어 곡 넘기기", "Swipe sideways to change songs"), tr("왼쪽은 다음 곡, 오른쪽은 이전 곡", "Left for next, right for previous.")),
+                tip("playpause.fill", tr("⌥ 클릭으로 재생, 일시 정지", "⌥-click to play or pause"), tr("노치를 펼치지 않고 바로", "No need to open it.")),
+                tip("arrow.down.doc.fill", tr("파일을 끌어오면 자동으로 열림", "Drag a file near and it opens"), tr("보관함에 담기, AirDrop으로 보내기", "Keep it on the shelf or AirDrop it.")),
             ]),
             rows(tr("펼친 노치에서", "In the open notch"), [
-                tip("text.viewfinder", tr("사진 속 글자를 복사해요", "Copy text out of pictures"), tr("보관함에 있는 사진의 왼쪽 아래 버튼.", "The button on any picture in the shelf.")),
-                tip("paintpalette.fill", tr("복사한 색을 보여 주고 바꿔 줘요", "See and convert copied colors"), "#FF6B7D ↔ rgb(255, 107, 125)"),
-                tip("equal.square.fill", tr("복사한 계산식의 답을 알려 줘요", "Copy a sum, get the answer"), "12,500 * 3 + 800"),
-                tip("timer", tr("타이머를 쓸어서 시간을 맞춰요", "Scroll on the timer to set it"), tr("분이나 초를 누르고 위아래로.", "Pick minutes or seconds first.")),
-                tip("video.fill", tr("회의에 바로 들어가요", "Join meetings in one click"), tr("Zoom, Meet, Teams 일정이 곧 시작하면 다음 일정 위젯을 누르세요.", "Click Next Event when a Zoom, Meet or Teams call is near.")),
+                tip("text.viewfinder", tr("사진 속 글자 복사", "Copy text out of pictures"), tr("보관함 사진의 왼쪽 아래 버튼", "The button on any picture in the shelf.")),
+                tip("paintpalette.fill", tr("복사한 색 미리 보기와 변환", "See and convert copied colors"), "#FF6B7D ↔ rgb(255, 107, 125)"),
+                tip("equal.square.fill", tr("복사한 계산식 자동 계산", "Copy a sum, get the answer"), "12,500 * 3 + 800"),
+                tip("timer", tr("타이머를 쓸어 시간 맞추기", "Scroll on the timer to set it"), tr("분이나 초를 고른 다음 위아래로", "Pick minutes or seconds first.")),
+                tip("video.fill", tr("회의 바로 참여", "Join meetings in one click"), tr("Zoom, Meet, Teams 시작 10분 전부터 다음 일정 위젯 클릭", "Click Next Event when a Zoom, Meet or Teams call is near.")),
             ]),
         ]
     }
@@ -619,11 +619,11 @@ final class SettingsWindowController: NSWindowController {
             if let url = URL(string: "https://github.com/" + AppInfo.repository) { NSWorkspace.shared.open(url) }
         })
         let guide = SettingsGroup.Row(title: tr("처음 안내", "Welcome tour"), note: nil, control: button(tr("다시 보기", "Show Again")) { [weak self] in self?.onWelcome?() })
-        let reset = SettingsGroup.Row(title: tr("설정 초기화", "Reset settings"), note: tr("메모와 언어는 그대로 둡니다.", "Keeps your notes and language."),
+        let reset = SettingsGroup.Row(title: tr("설정 초기화", "Reset settings"), note: tr("메모와 언어는 유지", "Keeps your notes and language."),
                                       control: button(tr("초기화…", "Reset…")) { [weak self] in
             let alert = NSAlert()
-            alert.messageText = tr("모든 설정을 처음 상태로 되돌릴까요?", "Reset all settings?")
-            alert.informativeText = tr("위젯 배치와 탭 순서도 처음으로 돌아갑니다. 메모와 언어는 그대로 둡니다.", "Widgets and tab order go back to the start too. Your notes and language stay.")
+            alert.messageText = tr("모든 설정 초기화", "Reset all settings?")
+            alert.informativeText = tr("위젯 배치와 탭 순서 포함. 메모와 언어는 유지.", "Widgets and tab order go back to the start too. Your notes and language stay.")
             alert.addButton(withTitle: tr("초기화", "Reset"))
             alert.addButton(withTitle: tr("취소", "Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -635,7 +635,7 @@ final class SettingsWindowController: NSWindowController {
         return [
             Block(view: top),
             rows(nil, [toggle(.autoUpdate, tr("새 버전 자동으로 찾기", "Look for new versions"),
-                              tr("GitHub에서 확인만 하고, 누르기 전에는 설치하지 않습니다.", "Checks GitHub. Nothing installs until you click.")), guide, page, restart, reset]),
+                              tr("GitHub에서 확인만, 설치는 직접 클릭할 때만", "Checks GitHub. Nothing installs until you click.")), guide, page, restart, reset]),
         ]
     }
 

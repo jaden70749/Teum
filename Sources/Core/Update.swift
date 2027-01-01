@@ -50,10 +50,10 @@ final class Updater {
         switch state {
         case .idle: return ""
         case .checking: return tr("확인하는 중…", "Checking…")
-        case .latest: return tr("최신 버전이에요", "Up to date")
+        case .latest: return tr("최신 버전", "Up to date")
         case .found(let found): return tr("새 버전 \(found.version)", "Version \(found.version)")
         case .installing: return tr("설치하는 중…", "Installing…")
-        case .failed: return tr("설치하지 못했어요", "Could not install")
+        case .failed: return tr("설치 실패", "Could not install")
         }
     }
 
