@@ -21,6 +21,15 @@ enum Demo {
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             switch parts.first {
             case "notch": app.notches.first?.open()
+            case "tour":
+                // 탭을 차례로 돌고 나서 접는다
+                app.notches.first?.open()
+                for tab in [NotchTab.timer, .shelf, .clipboard, .home] {
+                    try? await Task.sleep(nanoseconds: 1_900_000_000)
+                    app.notches.first?.show(tab)
+                }
+                try? await Task.sleep(nanoseconds: 1_600_000_000)
+                app.closeAll()
             case "timer": app.notches.first?.openTimer()
             case "tab": if let tab = NotchTab(rawValue: Int(parts.last ?? "") ?? 0) { app.notches.first?.show(tab) }
             case "settings": app.settings.show(section: .init(rawValue: Int(parts.last ?? "") ?? 0))

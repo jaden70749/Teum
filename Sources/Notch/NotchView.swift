@@ -490,11 +490,16 @@ final class NotchView: FlippedView {
     func arrange() {
         // 둥근 모서리는 아래쪽만 필요하므로, 위쪽은 화면 밖으로 넉넉히 올려 둔다
         let above: CGFloat = 60
-        clip.frame = NSRect(x: bounds.midX - size.width / 2, y: -above, width: size.width, height: size.height + above)
+        // 안쪽 상자는 늘 픽셀에 딱 맞춘다. 소수점 크기로 커지면 새로 보이는 부분을 이어 그린 자국이 가는 금으로 남는다.
+        let pixels = window?.backingScaleFactor ?? 2
+        func snap(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
+        func snapDown(_ value: CGFloat) -> CGFloat { floor(value * pixels + 0.01) / pixels }
+        let half = snapDown(size.width / 2)
+        clip.frame = NSRect(x: snap(bounds.midX) - half, y: -above, width: half * 2, height: snapDown(size.height) + above)
         clip.layer?.cornerRadius = corner
         clip.layer?.masksToBounds = true
         // 펼쳐지는 동안 내용이 위에서 살짝 내려온다
-        content.frame = NSRect(x: (size.width - openSize.width) / 2, y: above + (openness - 1) * 22,
+        content.frame = NSRect(x: half - snap(openSize.width / 2), y: above + snap((openness - 1) * 22),
                                width: openSize.width, height: openSize.height)
         placeWings()
     }
