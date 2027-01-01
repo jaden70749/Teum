@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self = self, let open = self.notches.first(where: { $0.isOpen }) else { return event }
             if event.type == .keyDown {
                 guard event.keyCode == 53, !self.isGuiding else { return event }
-                open.close()
+                if !open.cancelChoice() { open.close() }       // 고르는 중이면 그것부터 푼다
                 return nil
             }
             if event.window !== open.panel { open.close() }

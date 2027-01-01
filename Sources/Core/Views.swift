@@ -157,6 +157,10 @@ final class PillButton: Clickable {
     }
 
     func setTint(_ color: NSColor) { icon?.contentTintColor = color }
+    func setTitle(_ text: String) {
+        label?.stringValue = text
+        setAccessibilityLabel(text)
+    }
 }
 
 // 아래에 있는 것을 가리는 검은 바탕
@@ -217,7 +221,10 @@ final class BatteryBadge: FlippedView {
 
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
 
+    var isAway = false          // 고르는 동안에는 자리를 비켜 준다
+
     func refresh() {
+        guard !isAway else { return }
         let style = Prefs.batteryStyle
         guard style != .hidden, let battery = Battery.read() else {
             isHidden = true

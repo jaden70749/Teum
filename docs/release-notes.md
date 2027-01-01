@@ -1,7 +1,7 @@
-**New**
+**Improved**
 
-- **Pick files on the shelf.** Click files to select them, then AirDrop, drag out or remove just those.
-- **Pick several clips.** Hover a clip and click its circle, then paste them together or delete just those.
+- **Selecting works like Photos.** While you pick files or clips, the top row shows Cancel, how many you picked, and Select All. Esc or a click on empty space cancels too.
+- **A quieter notch.** The shelf's file count no longer stays beside the notch.
 
 **Install or update**
 
@@ -15,7 +15,7 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-**새 기능**
+**나아진 것**
 
-- **보관함에서 골라 쓰기.** 파일을 눌러 고르면 AirDrop, 꺼내기, 빼기가 고른 것에만 적용
-- **복사 항목 여러 개 고르기.** 카드의 동그라미로 고른 뒤 한꺼번에 붙여넣거나 지우기
+- **사진 앱 같은 선택.** 파일이나 복사 항목을 고르는 동안 윗줄에 취소, 고른 개수, 모두 선택 표시. Esc나 빈 곳 클릭으로도 취소
+- **더 조용한 노치.** 보관함 파일 개수가 노치 옆에 계속 떠 있지 않음

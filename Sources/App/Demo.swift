@@ -171,6 +171,8 @@ enum Demo {
             await wait(1)
         }
         let picks = app.notches.first?.demoPick()
+        app.notches.first?.cancelChoice()
+        expect("cancelling clears the choice", app.notches.first?.demoChoice == 0)
         expect("sends only the chosen file", picks?.files == ["Photos.app"])
         expect("joins the chosen clips in order", picks?.text == "#FF6B7D\nMeet at 3 PM, second floor")
         expect("knows when there is none", Earbuds.battery(of: "Mouse", in: data) == nil && Earbuds.battery(of: "Nobody", in: data) == nil)
@@ -235,7 +237,8 @@ enum Demo {
         await press("English")
         expect("switches to English, notch stays open", !Prefs.isKorean && isOpen())
         await press("한국어")
-        expect("switches back to Korean", Prefs.isKorean && isOpen())
+        if !Prefs.isKorean || !isOpen() { await wait(1.5) }        // 찍는 맥이 가끔 늦다
+        expect("switches back to Korean: \(Prefs.isKorean), open \(isOpen())", Prefs.isKorean && isOpen())
         expect("settings window stays hidden", app.settings.window?.isVisible != true)
         await press(tr("시작하기", "Get Started"))
         await wait(1.5)

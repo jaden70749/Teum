@@ -155,6 +155,58 @@ final class ScreenNotch: NSObject {
         gearButton = PillButton(frame: NSRect(x: 0, y: 0, width: 34, height: 26), symbol: "gearshape.fill", size: 13,
                                 fillAlpha: 0, help: tr("설정", "Settings")) { [weak self] in self?.app.openSettings() }
         notch.content.addSubview(gearButton)
+        buildChoiceBar()
+    }
+
+    // MARK: 여러 개 고르기
+
+    // 사진 앱처럼, 고르는 동안에는 위쪽 줄이 취소, 고른 개수, 모두 선택으로 바뀐다
+    private var cancelButton: PillButton!
+    private var allButton: PillButton!
+    private let choiceText = makeLabel("", 13, .semibold, frame: .zero)
+    private var isChoosing = false
+
+    private func buildChoiceBar() {
+        cancelButton = PillButton(frame: NSRect(x: 0, y: 0, width: CGFloat(tr("취소", "Cancel").count) * 6 + 40, height: 26), title: tr("취소", "Cancel"), size: 12.5,
+                                  help: tr("선택 취소", "Cancel selection")) { [weak self] in self?.cancelChoice() }
+        allButton = PillButton(frame: NSRect(x: 0, y: 0, width: 88, height: 26), title: tr("모두 선택", "Select All"), size: 12.5,
+                               help: tr("모두 선택", "Select all")) { [weak self] in
+            guard let self = self else { return }
+            let choice = self.choice
+            if choice.count == choice.total { self.cancelChoice() } else if self.selected == .shelf { self.shelf.chooseAll() } else { self.clipPage.chooseAll() }
+        }
+        for view in [cancelButton, choiceText, allButton] as [NSView] {
+            view.isHidden = true
+            notch.content.addSubview(view)
+        }
+        shelf.onChoose = { [weak self] in self?.showChoice() }
+        clipPage.onChoose = { [weak self] in self?.showChoice() }
+    }
+
+    private var choice: (count: Int, total: Int) { selected == .shelf ? shelf.choice : selected == .clipboard ? clipPage.choice : (0, 0) }
+
+    // 고른 것이 있어서 풀었으면 true
+    @discardableResult
+    func cancelChoice() -> Bool {
+        let hadChoice = isChoosing
+        shelf.cancelChoice()
+        clipPage.cancelChoice()
+        return hadChoice
+    }
+
+    private func showChoice() {
+        let choice = self.choice
+        if choice.count > 0 {
+            choiceText.stringValue = tr("\(choice.count)개 선택됨", "\(choice.count) Selected")
+            allButton.setTitle(choice.count == choice.total ? tr("모두 해제", "Deselect All") : tr("모두 선택", "Select All"))
+        }
+        guard isChoosing != (choice.count > 0) else { return }
+        isChoosing = choice.count > 0
+        batteryBadge.isAway = isChoosing
+        for tab in Tab.allCases where tab.isEnabled { Animate.show(tabs[tab.rawValue], !isChoosing) }
+        for view in [tabHighlight, gearButton, batteryBadge] as [NSView] { Animate.show(view, !isChoosing) }
+        for view in [cancelButton, choiceText, allButton] as [NSView] { Animate.show(view, isChoosing) }
+        if !isChoosing { batteryBadge.refresh() }
     }
 
     private func connect() {
@@ -219,6 +271,7 @@ final class ScreenNotch: NSObject {
     }
 
     #if DEMO
+    var demoChoice: Int { shelf.choice.count + clipPage.choice.count }
     @discardableResult
     func demoPick() -> (files: [String], text: String) {
         shelf.update()
@@ -421,13 +474,16 @@ final class ScreenNotch: NSObject {
         let step = min((Style.openWidth / 2 - info.size.width / 2 - 20) / CGFloat(shown.count), 42)
         for tab in Tab.allCases {
             let button = tabs[tab.rawValue]
-            button.isHidden = !tab.isEnabled
+            button.isHidden = !tab.isEnabled || isChoosing
             if let place = shown.firstIndex(of: tab) {
                 button.frame = NSRect(x: 16 + CGFloat(place) * step, y: y, width: step - 4, height: 26)
             }
         }
         gearButton.setFrameOrigin(NSPoint(x: Style.openWidth - 50, y: y))
         batteryBadge.place(right: Style.openWidth - 55, middle: y + 13)
+        cancelButton.setFrameOrigin(NSPoint(x: Style.margin, y: y))
+        choiceText.frame = NSRect(x: cancelButton.frame.maxX + 10, y: y + 4, width: 120, height: 18)
+        allButton.setFrameOrigin(NSPoint(x: Style.openWidth - Style.margin - allButton.frame.width, y: y))
     }
 
     // 고른 움직임을 바로 볼 수 있게 노치를 한 번 펼쳤다 접는다
@@ -494,6 +550,7 @@ final class ScreenNotch: NSObject {
 
     func close() {
         guard notch.isOpen, !app.isGuiding else { return }
+        cancelChoice()
         openedByDrag = false
         isHovered = false
         ignoresHover = isPointer(over: notch.closedSize(hovered: true), slack: 4)
@@ -608,6 +665,7 @@ final class ScreenNotch: NSObject {
 
     private func select(_ tab: Tab) {
         let previous = selected
+        if previous != tab { cancelChoice() }
         selected = tab
         for (index, page) in pages.enumerated() {
             if index == tab.rawValue {
@@ -687,8 +745,6 @@ final class ScreenNotch: NSObject {
             if isResting { wings?.color = .systemGreen }
         } else if liveMusic != nil {
             wings = NotchView.Wings(music: liveMusic)
-        } else if Prefs[.shelf], !app.shelfStore.files.isEmpty {
-            wings = NotchView.Wings(symbol: "tray.full.fill", text: "\(app.shelfStore.files.count)")
         } else if Prefs.idleLeft != .none || Prefs.idleRight != .none {
             wings = NotchView.Wings(text: idleText(Prefs.idleRight), leftText: idleText(Prefs.idleLeft), color: Style.white(0.9))
         }

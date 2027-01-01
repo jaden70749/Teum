@@ -235,21 +235,21 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     private let removeButton: PillButton
     private var isDragging = false
     private var leaving: [ShelfItemView] = []
-    private let name: NSTextField
     var isChosen = false {
         didSet {
             guard isChosen != oldValue else { return }
-            name.textColor = isChosen ? .white : Style.white(0.85)
+            mark.isPicked = isChosen
             setAccessibilitySelected(isChosen)
             needsDisplay = true
         }
     }
+    var isChoosing = false { didSet { if isChoosing != oldValue { Animate.show(mark, isChoosing, scale: 0.6) } } }
+    private let mark = PickMark(x: 59, y: 55) {}
 
     init(url: URL, onRemove: @escaping () -> Void) {
         self.url = url
         self.onRemove = onRemove
         picture = NSImageView(frame: NSRect(x: 16, y: 12, width: 60, height: 60))
-        name = makeLabel(url.lastPathComponent, 10.5, .medium, Style.white(0.85), frame: NSRect(x: 6, y: 86, width: 80, height: 16), align: .center)
         removeButton = PillButton(frame: NSRect(x: 70, y: 4, width: 18, height: 18), symbol: "xmark", size: 8,
                                   fillAlpha: 0.3, help: tr("보관함에서 빼기", "Remove from shelf"), action: onRemove)
         super.init(frame: NSRect(x: 0, y: 0, width: 92, height: 112))
@@ -261,9 +261,11 @@ final class ShelfItemView: Clickable, NSDraggingSource {
         picture.imageScaling = .scaleProportionallyUpOrDown
         picture.image = NSWorkspace.shared.icon(forFile: url.path)
         addSubview(picture)
-        addSubview(name)
+        addSubview(makeLabel(url.lastPathComponent, 10.5, .medium, Style.white(0.85), frame: NSRect(x: 6, y: 84, width: 80, height: 16), align: .center))
         addSubview(removeButton)
         addReadButton()
+        mark.isHidden = true
+        addSubview(mark)
         showTools(false)
         loadThumbnail()
     }
@@ -276,14 +278,9 @@ final class ShelfItemView: Clickable, NSDraggingSource {
     override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); showTools(true) }
     override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); showTools(false) }
 
-    // Finder처럼 고른 것은 그림 뒤를 밝게, 이름 뒤를 강조 색으로 칠한다
     override func draw(_ dirtyRect: NSRect) {
-        Style.white(isChosen ? 0.18 : isHovered ? 0.08 : 0).setFill()
-        NSBezierPath(roundedRect: NSRect(x: 9, y: 5, width: 74, height: 74), xRadius: 12, yRadius: 12).fill()
-        guard isChosen else { return }
-        let width = min(name.attributedStringValue.size().width + 12, 90)
-        Style.accent.setFill()
-        NSBezierPath(roundedRect: NSRect(x: (bounds.width - width) / 2, y: 84.5, width: width, height: 18), xRadius: 5, yRadius: 5).fill()
+        Style.white(isChosen ? 0.16 : isHovered ? 0.08 : 0).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
     }
 
     private var draggingItem: NSDraggingItem {
@@ -379,8 +376,6 @@ final class ShelfItemView: Clickable, NSDraggingSource {
 
 // 누르면 고른 파일을(없으면 모두), 여기에 파일을 끌어다 놓으면 그 파일만 AirDrop으로 보낸다
 final class AirDropTile: Clickable {
-    private let label = makeLabel("AirDrop", 12, .semibold, frame: NSRect(x: 0, y: 70, width: 92, height: 17), align: .center)
-    var count = 0 { didSet { label.stringValue = count == 0 ? "AirDrop" : tr("\(count)개 보내기", "Send \(count)") } }
     private let icon = makeIcon("dot.radiowaves.up.forward", 19, .white, frame: NSRect(x: 24, y: 17, width: 44, height: 44))
     var isTargeted = false {
         didSet {
@@ -398,7 +393,7 @@ final class AirDropTile: Clickable {
         setAccessibilityRole(.button)
         setAccessibilityLabel(tr("AirDrop으로 보내기", "Send with AirDrop"))
         addSubview(icon)
-        addSubview(label)
+        addSubview(makeLabel("AirDrop", 12, .semibold, frame: NSRect(x: 0, y: 70, width: 92, height: 17), align: .center))
     }
 
     required init?(coder: NSCoder) { fatalError("코드로만 만든다") }
@@ -477,13 +472,31 @@ final class ShelfPage: FlippedView {
     // 눌러서 고른 파일. 고른 것이 있으면 보내기, 꺼내기, 비우기가 그것에만 통한다.
     private var chosen: Set<URL> = [] {
         didSet {
-            items.forEach { $0.view.isChosen = chosen.contains($0.url) }
-            airDropTile.count = chosen.count
+            guard chosen != oldValue else { return }
+            showChoice()
+            onChoose?()
             clearButton.toolTip = chosen.isEmpty ? tr("보관함 비우기 (원본 유지)", "Empty the shelf (originals stay)") : tr("고른 파일 빼기 (원본 유지)", "Remove selected (originals stay)")
         }
     }
     var sendable: [URL] { chosen.isEmpty ? files : files.filter { chosen.contains($0) } }
     func toggle(_ url: URL) { chosen.formSymmetricDifference([url]) }
+
+    private func showChoice() {
+        for item in items {
+            item.view.isChoosing = !chosen.isEmpty
+            item.view.isChosen = chosen.contains(item.url)
+        }
+    }
+
+    var onChoose: (() -> Void)?
+    var choice: (count: Int, total: Int) { (chosen.count, files.count) }
+    func chooseAll() { chosen = Set(files) }
+    func cancelChoice() { chosen = [] }
+
+    // 빈 곳을 누르면 고른 것을 푼다
+    override func mouseDown(with event: NSEvent) {
+        if chosen.isEmpty { super.mouseDown(with: event) } else { cancelChoice() }
+    }
     var onSend: (([URL]) -> Void)?
     var onDrag: ((_ isDragging: Bool) -> Void)?         // 보관함에서 파일을 꺼내는 중인지
     private var trayWidth: CGFloat { bounds.width - 104 }
@@ -543,6 +556,8 @@ final class ShelfPage: FlippedView {
             return (url, view)
         }
         if !chosen.isSubset(of: files) { chosen.formIntersection(files) }
+        showChoice()
+        onChoose?()
         for item in gone {
             Animate.leave(item.view, scale: 0.7) { [weak self] in
                 item.view.removeFromSuperview()
@@ -783,16 +798,40 @@ final class ClipPage: FlippedView {
     // 고른 차례대로 줄을 바꿔 이어 붙인다
     private var chosen: [Int] = [] {
         didSet {
-            for card in cards {
-                card.view.isChoosing = !chosen.isEmpty
-                card.view.isChosen = chosen.contains(card.clip.id)
-            }
-            if chosen.isEmpty != oldValue.isEmpty { arrange() }
+            guard chosen != oldValue else { return }
+            showChoice()
+            if chosen.isEmpty != oldValue.isEmpty { showActions() }
+            onChoose?()
             clearButton.toolTip = chosen.isEmpty ? tr("기록 모두 지우기", "Clear history") : tr("고른 항목 지우기", "Delete selected")
         }
     }
     var joined: String { chosen.compactMap { id in shown.first { $0.id == id }?.text }.joined(separator: "\n") }
     func toggle(_ clip: ClipStore.Clip) { if chosen.contains(clip.id) { chosen.removeAll { $0 == clip.id } } else { chosen.append(clip.id) } }
+    private func showChoice() {
+        for card in cards {
+            card.view.isChoosing = !chosen.isEmpty
+            card.view.isChosen = chosen.contains(card.clip.id)
+        }
+    }
+
+    // 고르는 동안에는 할 수 있는 일이 이름과 함께 나온다
+    private func showActions() {
+        let isChoosing = !chosen.isEmpty
+        Animate.move(clearButton, to: NSRect(x: bounds.width - 44, y: isChoosing ? 81 : 53, width: 44, height: 44))
+        for view in [pasteButton, pasteName, clearName] as [NSView] { Animate.show(view, isChoosing, scale: 0.7) }
+    }
+
+    private let pasteName = makeLabel(tr("붙여넣기", "Paste"), 10.5, .medium, Style.white(0.8), frame: .zero, align: .center)
+    private let clearName = makeLabel(tr("삭제", "Delete"), 10.5, .medium, Style.white(0.8), frame: .zero, align: .center)
+    var onChoose: (() -> Void)?
+    var choice: (count: Int, total: Int) { (chosen.count, shown.count) }
+    func chooseAll() { chosen += shown.map { $0.id }.filter { !chosen.contains($0) } }
+    func cancelChoice() { chosen = [] }
+
+    override func mouseDown(with event: NSEvent) {
+        if chosen.isEmpty { super.mouseDown(with: event) } else { cancelChoice() }
+    }
+
     private var shown: [ClipStore.Clip] = []
     private var cards: [(clip: ClipStore.Clip, view: ClipCard)] = []
 
@@ -818,8 +857,9 @@ final class ClipPage: FlippedView {
         }
         pasteButton.onColor = Style.accent
         pasteButton.isOn = true
-        let views: [NSView] = [emptyIcon, emptyText, scroll, clearButton, pasteButton]
+        let views: [NSView] = [emptyIcon, emptyText, scroll, clearButton, pasteButton, pasteName, clearName]
         views.forEach { addSubview($0) }
+        [pasteButton, pasteName, clearName].forEach { $0.isHidden = true }
         arrange()
     }
 
@@ -834,9 +874,10 @@ final class ClipPage: FlippedView {
         let width = bounds.width - 60
         scroll.frame = NSRect(x: 0, y: 10, width: width, height: 130)
         strip.setFrameSize(NSSize(width: max(width, CGFloat(shown.count) * 162 - 10), height: 130))
-        pasteButton.isHidden = chosen.isEmpty
-        pasteButton.setFrameOrigin(NSPoint(x: bounds.width - 44, y: 27))
-        clearButton.setFrameOrigin(NSPoint(x: bounds.width - 44, y: chosen.isEmpty ? 53 : 79))
+        pasteButton.setFrameOrigin(NSPoint(x: bounds.width - 44, y: 10))
+        pasteName.frame = NSRect(x: bounds.width - 54, y: 56, width: 64, height: 15)
+        clearButton.setFrameOrigin(NSPoint(x: bounds.width - 44, y: chosen.isEmpty ? 53 : 81))
+        clearName.frame = NSRect(x: bounds.width - 54, y: 127, width: 64, height: 15)
         emptyIcon.frame = NSRect(x: bounds.midX - 50, y: 40, width: 100, height: 36)
         emptyText.frame = NSRect(x: bounds.midX - 180, y: 86, width: 360, height: 20)
     }
@@ -864,6 +905,8 @@ final class ClipPage: FlippedView {
             return (clip, view)
         }
         chosen = chosen.filter { id in shown.contains { $0.id == id } }
+        showChoice()
+        onChoose?()
         for card in gone {
             Animate.leave(card.view, scale: 0.8) { [weak self] in
                 card.view.removeFromSuperview()
