@@ -1,7 +1,6 @@
-**New**
+**Fixed**
 
-- **Permissions survive updates.** From this version on, updating Teum keeps the Accessibility access you gave it. Turn it on one last time after this update.
-- **Open source.** Teum is now under the MIT License.
+- Turning the volume all the way down is now truly silent. A faint sound used to remain.
 
 **Install or update**
 
@@ -15,7 +14,6 @@ Works on macOS 12 or later, on Apple silicon and Intel.
 
 ---
 
-**새로워진 것**
+**고친 것**
 
-- **업데이트해도 권한 유지.** 이번 업데이트 뒤 손쉬운 사용 권한을 한 번만 더 켜면, 다음부터는 그대로 유지
-- **오픈소스.** MIT 라이선스 적용
+- 음량을 끝까지 내려도 작은 소리가 남던 문제

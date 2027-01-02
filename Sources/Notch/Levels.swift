@@ -72,6 +72,9 @@ enum SystemVolume {
         var address = volumeAddress()
         var volume = Float32(min(max(value, 0), 1))
         AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &volume)
+        // 0은 가장 작은 소리일 뿐 무음이 아니다. 맥처럼 끝까지 내리면 음소거도 함께 건다.
+        let isSilent = volume < 0.001
+        if isMuted != isSilent { isMuted = isSilent }
     }
 }
 
