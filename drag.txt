@@ -1,0 +1,22 @@
+26.7.3
+== drop on the shelf
+box: mouse down
+box: mouse up
+shelf ["README.md"]
+box: drag ended, operation 1
+== drop right on the closed notch
+box: mouse down
+box: mouse up
+shelf ["README.md", "install.sh"]
+box: drag ended, operation 1
+== drop on AirDrop
+box: mouse down
+box: mouse up
+airdrop ["icon.png"]
+box: drag ended, operation 1
+== take a file out
+box: mouse up
+box: received ["Notes.app"]
+== from the shelf to AirDrop
+box: mouse up
+airdrop ["Notes.app"]
