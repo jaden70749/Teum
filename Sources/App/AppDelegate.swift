@@ -320,6 +320,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func show(_ level: NotchView.Level, seconds: Double? = nil) { notches.forEach { $0.show(level, seconds: seconds) } }
 
     // 맥 대신 직접 조절한다. 맥처럼 16칸으로 나누고, ⇧⌥를 함께 누르면 더 잘게 나눈다.
+    #if DEMO
+    func demoKey(_ key: MediaKeys.Key) -> Bool { handle(key, isFine: false) }
+    #endif
+
     private func handle(_ key: MediaKeys.Key, isFine: Bool) -> Bool {
         let step: CGFloat = isFine ? 1.0 / 64 : 1.0 / 16
         func moved(_ value: CGFloat, _ direction: CGFloat) -> CGFloat {
@@ -329,12 +333,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .soundUp, .soundDown:
             guard let now = SystemVolume.read() else { return false }
             let next = moved(now, key == .soundUp ? 1 : -1)
-            if SystemVolume.isMuted { SystemVolume.isMuted = false }
             SystemVolume.set(next)
-            showVolume(next, muted: false)
+            showVolume(next, muted: next < 0.001)
         case .mute:
             guard let now = SystemVolume.read() else { return false }
-            SystemVolume.isMuted.toggle()
+            SystemVolume.isMuted = now < 0.001 || !SystemVolume.isMuted        // 음량이 0이면 풀지 않는다
             showVolume(now, muted: SystemVolume.isMuted)
         case .brightnessUp, .brightnessDown:
             guard let now = ScreenBrightness.read(display: Displays.brightnessTarget) else { return false }

@@ -186,6 +186,15 @@ enum Demo {
             await wait(1)
         }
         let picks = app.notches.first?.demoPick()
+        let volume = SystemVolume.read()
+        SystemVolume.set(0.06)
+        _ = app.demoKey(.soundDown)
+        expect("the last press down is silent", SystemVolume.isMuted && (SystemVolume.read() ?? 1) < 0.001)
+        _ = app.demoKey(.mute)
+        expect("stays silent at zero", SystemVolume.isMuted)
+        _ = app.demoKey(.soundUp)
+        expect("sound comes back with the next press up", !SystemVolume.isMuted && (SystemVolume.read() ?? 0) > 0.03)
+        if let volume = volume { SystemVolume.set(volume) }
         app.notches.first?.cancelChoice()
         expect("cancelling clears the choice", app.notches.first?.demoChoice == 0)
         expect("sends only the chosen file", picks?.files == ["Photos.app"])
